@@ -112,6 +112,8 @@ const chapters = [
 const viewportEl = document.querySelector(".viewport");
 const stage = document.querySelector("#stage");
 const frame = document.querySelector("#frame");
+const bottomInkEl = document.querySelector("#bottom-ink");
+const HOME_BAR_Y = 1124;
 const screens = {
   home: document.querySelector('[data-screen="home"]'),
   archive: document.querySelector('[data-screen="archive"]'),
@@ -208,19 +210,29 @@ function fitFrame() {
   const scale = Math.min(box.width / FRAME_WIDTH, box.height / FRAME_HEIGHT) || 1;
   const stageW = FRAME_WIDTH * scale;
   const stageH = FRAME_HEIGHT * scale;
+  const coverW = Math.max(window.innerWidth, document.documentElement.clientWidth, box.left + box.width);
+  const coverH = Math.max(window.innerHeight, document.documentElement.clientHeight, box.top + box.height);
+  const pinBottom = state.screen === "home" || state.screen === "archive";
   const stageLeft = box.left + (box.width - stageW) / 2;
-  const stageTop = box.top + (box.height - stageH) / 2;
+  const stageTop = pinBottom ? Math.max(0, coverH - stageH) : box.top + (box.height - stageH) / 2;
   stage.style.width = `${stageW}px`;
   stage.style.height = `${stageH}px`;
   stage.style.left = `${stageLeft}px`;
   stage.style.top = `${stageTop}px`;
   frame.style.transform = `scale(${scale})`;
-  const coverW = Math.max(window.innerWidth, document.documentElement.clientWidth, box.left + box.width);
-  const coverH = Math.max(window.innerHeight, document.documentElement.clientHeight, box.top + box.height);
   frame.style.setProperty("--bleed-left", `${-stageLeft / scale}px`);
   frame.style.setProperty("--bleed-top", `${-stageTop / scale}px`);
   frame.style.setProperty("--bleed-width", `${coverW / scale}px`);
   frame.style.setProperty("--bleed-height", `${coverH / scale}px`);
+  if (!bottomInkEl) return;
+  if (!pinBottom) {
+    bottomInkEl.hidden = true;
+    return;
+  }
+  const inkTop = stageTop + HOME_BAR_Y * scale;
+  bottomInkEl.hidden = false;
+  bottomInkEl.style.top = `${inkTop}px`;
+  bottomInkEl.style.height = `${Math.max(0, coverH - inkTop)}px`;
 }
 
 function playVideos(screen) {
@@ -396,6 +408,7 @@ function showScreen(name) {
   state.screen = name;
   playVideos(screens[name]);
   syncBleedVideo(name);
+  fitFrame();
 }
 
 function frameScale() {
