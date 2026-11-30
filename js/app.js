@@ -101,6 +101,7 @@ const chapters = [
   },
 ];
 
+const viewportEl = document.querySelector(".viewport");
 const stage = document.querySelector("#stage");
 const frame = document.querySelector("#frame");
 const screens = {
@@ -171,11 +172,30 @@ const picks = {
   brightness: 23,
 };
 
+function visibleBox() {
+  const view = window.visualViewport;
+  if (view) {
+    return {
+      width: view.width,
+      height: view.height,
+      left: view.offsetLeft,
+      top: view.offsetTop,
+    };
+  }
+  return {
+    width: document.documentElement.clientWidth || window.innerWidth,
+    height: document.documentElement.clientHeight || window.innerHeight,
+    left: 0,
+    top: 0,
+  };
+}
+
 function fitFrame() {
-  const scale = Math.min(
-    window.innerWidth / FRAME_WIDTH,
-    window.innerHeight / FRAME_HEIGHT
-  );
+  const box = visibleBox();
+  viewportEl.style.width = `${box.width}px`;
+  viewportEl.style.height = `${box.height}px`;
+  viewportEl.style.transform = `translate(${box.left}px, ${box.top}px)`;
+  const scale = Math.min(box.width / FRAME_WIDTH, box.height / FRAME_HEIGHT);
   stage.style.width = `${FRAME_WIDTH * scale}px`;
   stage.style.height = `${FRAME_HEIGHT * scale}px`;
   frame.style.transform = `scale(${scale})`;
@@ -2160,5 +2180,9 @@ warmSmoke();
 
 fitFrame();
 window.addEventListener("resize", fitFrame);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", fitFrame);
+  window.visualViewport.addEventListener("scroll", fitFrame);
+}
 homeLoopEl.play().catch(() => {});
 warmHomeCut();
