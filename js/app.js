@@ -2041,6 +2041,10 @@ finishChips.forEach((chip) => {
   });
 });
 
+const ARCHIVE_CARD_WIDTH = 230;
+const ARCHIVE_CARD_HEIGHT = 409;
+const FINISH_SHOT_SCALE = 2;
+
 function loadFinishImage(src) {
   return new Promise((resolve, reject) => {
     const image = new Image();
@@ -2065,21 +2069,115 @@ function finishLayerShot(viewer) {
   }
 }
 
+function drawContainedImage(context, image, x, y, width, height) {
+  const natW = image.naturalWidth || image.width;
+  const natH = image.naturalHeight || image.height;
+  if (!natW || !natH) return;
+  const scale = Math.min(width / natW, height / natH);
+  const dw = natW * scale;
+  const dh = natH * scale;
+  context.drawImage(image, x + (width - dw) / 2, y + (height - dh) / 2, dw, dh);
+}
+
+function drawFinishWisps(context, scale) {
+  const tower = document.querySelector("#finish-tower");
+  const smoke = document.querySelector("#finish-smoke");
+  if (!tower || !smoke) return;
+  const towerRect = tower.getBoundingClientRect();
+  const localScale = towerRect.width / tower.offsetWidth || 1;
+  [...smoke.querySelectorAll(".finish-wisp")].forEach((wisp) => {
+    const opacity = Number(getComputedStyle(wisp).opacity);
+    if (opacity <= 0.02) return;
+    const rect = wisp.getBoundingClientRect();
+    const x = ((rect.left - towerRect.left) / localScale + rect.width / localScale / 2) * scale;
+    const y = ((rect.top - towerRect.top) / localScale + rect.height / localScale / 2) * scale;
+    const rx = (rect.width / localScale / 2) * scale;
+    const ry = (rect.height / localScale / 2) * scale;
+    const glow = context.createRadialGradient(x, y + ry * 0.2, 2, x, y, Math.max(rx, ry));
+    glow.addColorStop(0, "rgba(255,255,255,0.78)");
+    glow.addColorStop(0.42, "rgba(255,255,255,0.28)");
+    glow.addColorStop(0.72, "rgba(255,255,255,0)");
+    context.save();
+    context.globalAlpha = opacity;
+    context.filter = "blur(14px)";
+    context.fillStyle = glow;
+    context.beginPath();
+    context.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  });
+}
+
+function idleRgb() {
+  return [parseInt(CANVAS_IDLE.slice(1, 3), 16), parseInt(CANVAS_IDLE.slice(3, 5), 16), parseInt(CANVAS_IDLE.slice(5, 7), 16)];
+}
+
+function finishContentBounds(context, width, height) {
+  const pixels = context.getImageData(0, 0, width, height).data;
+  const idle = idleRgb();
+  let minX = width;
+  let minY = height;
+  let maxX = 0;
+  let maxY = 0;
+  for (let y = 0; y < height; y += 2) {
+    for (let x = 0; x < width; x += 2) {
+      const i = (y * width + x) * 4;
+      if (pixels[i + 3] < 10) continue;
+      if (
+        Math.abs(pixels[i] - idle[0]) < 10 &&
+        Math.abs(pixels[i + 1] - idle[1]) < 10 &&
+        Math.abs(pixels[i + 2] - idle[2]) < 10
+      ) {
+        continue;
+      }
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX < minX) return { x: 0, y: 0, w: width, h: height };
+  return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+}
+
+function archiveCrop(bounds, width, height) {
+  const aspect = ARCHIVE_CARD_WIDTH / ARCHIVE_CARD_HEIGHT;
+  const pad = Math.round(Math.max(bounds.w, bounds.h) * 0.05);
+  let x = bounds.x - pad;
+  let y = bounds.y - pad;
+  let w = bounds.w + pad * 2;
+  let h = bounds.h + pad * 2;
+  if (w / h > aspect) {
+    h = w / aspect;
+    y = bounds.y + bounds.h / 2 - h / 2;
+  } else {
+    w = h * aspect;
+    x = bounds.x + bounds.w / 2 - w / 2;
+  }
+  if (w > width || h > height) {
+    const fit = Math.min(width / w, height / h);
+    w *= fit;
+    h *= fit;
+    x = bounds.x + bounds.w / 2 - w / 2;
+    y = bounds.y + bounds.h / 2 - h / 2;
+  }
+  x = Math.min(Math.max(0, x), width - w);
+  y = Math.min(Math.max(0, y), height - h);
+  return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+}
+
 async function snapshotFinishTower() {
-  const cropX = 208;
-  const cropW = 418;
-  const cropH = 830;
+  const tower = document.querySelector("#finish-tower");
+  const scale = FINISH_SHOT_SCALE;
+  const width = tower.offsetWidth * scale;
+  const height = tower.offsetHeight * scale;
   const canvas = document.createElement("canvas");
-  canvas.width = cropW;
-  canvas.height = cropH;
+  canvas.width = width;
+  canvas.height = height;
   const context = canvas.getContext("2d");
   context.fillStyle = CANVAS_IDLE;
-  context.fillRect(0, 0, cropW, cropH);
-  const haze = context.createRadialGradient(cropW / 2, 96, 8, cropW / 2, 70, 170);
-  haze.addColorStop(0, "rgba(255,255,255,0.42)");
-  haze.addColorStop(1, "rgba(255,255,255,0)");
-  context.fillStyle = haze;
-  context.fillRect(0, 0, cropW, 250);
+  context.fillRect(0, 0, width, height);
+  drawFinishWisps(context, scale);
 
   const layers = [
     finishClothEl,
@@ -2094,19 +2192,33 @@ async function snapshotFinishTower() {
     if (!shot || shot.length < 32) continue;
     const image = await loadFinishImage(shot);
     context.globalAlpha = Number(getComputedStyle(viewer).opacity) || 1;
-    context.drawImage(image, viewer.offsetLeft - cropX, viewer.offsetTop, viewer.offsetWidth, viewer.offsetHeight);
+    context.drawImage(
+      image,
+      viewer.offsetLeft * scale,
+      viewer.offsetTop * scale,
+      viewer.offsetWidth * scale,
+      viewer.offsetHeight * scale
+    );
     context.globalAlpha = 1;
   }
   if (finishTasteEl && finishTasteEl.naturalWidth) {
-    context.drawImage(
+    drawContainedImage(
+      context,
       finishTasteEl,
-      finishTasteEl.offsetLeft - cropX,
-      finishTasteEl.offsetTop,
-      finishTasteEl.offsetWidth,
-      finishTasteEl.offsetHeight
+      finishTasteEl.offsetLeft * scale,
+      finishTasteEl.offsetTop * scale,
+      finishTasteEl.offsetWidth * scale,
+      finishTasteEl.offsetHeight * scale
     );
   }
-  return canvas.toDataURL("image/png");
+
+  const crop = archiveCrop(finishContentBounds(context, width, height), width, height);
+  const output = document.createElement("canvas");
+  output.width = ARCHIVE_CARD_WIDTH * scale;
+  output.height = ARCHIVE_CARD_HEIGHT * scale;
+  const out = output.getContext("2d");
+  out.drawImage(canvas, crop.x, crop.y, crop.w, crop.h, 0, 0, output.width, output.height);
+  return output.toDataURL("image/png");
 }
 
 function placeArchivePhoto(dataUrl) {
