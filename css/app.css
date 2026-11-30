@@ -5,6 +5,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  background: var(--color-canvas);
 }
 
 .viewport {
@@ -29,7 +30,7 @@ body {
   left: 0;
   width: var(--frame-width);
   height: var(--frame-height);
-  overflow: hidden;
+  overflow: visible;
   background: var(--color-canvas);
   transform-origin: top left;
 }
@@ -37,6 +38,7 @@ body {
 .screen {
   position: absolute;
   inset: 0;
+  overflow: hidden;
 }
 
 .screen[hidden] {
@@ -76,12 +78,22 @@ body {
 .home-bar {
   position: absolute;
   top: 1124px;
-  left: 0;
+  left: 50%;
   z-index: 2;
-  width: 834px;
-  height: 70px;
+  width: 4000px;
+  height: 900px;
   overflow: hidden;
   background: var(--color-ink);
+  transform: translateX(-50%);
+}
+
+.home-bar-inner {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 834px;
+  height: 70px;
+  transform: translateX(-50%);
 }
 
 .home-bar-link {
@@ -113,11 +125,16 @@ body {
 }
 
 .screen[data-screen="home"] {
+  overflow: visible;
   touch-action: none;
   background: var(--color-canvas);
 }
 
-.screen[data-screen="archive"],
+.screen[data-screen="archive"] {
+  overflow: visible;
+  background: #989696;
+}
+
 .screen[data-screen="intro-1-2"],
 .screen[data-screen="intro-3-2"] {
   overflow: hidden;

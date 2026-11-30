@@ -28,6 +28,14 @@ const CANVAS_CUT = "#a09d9d";
 const CANVAS_ARCHIVE = "#989696";
 const TASTE_CANVAS = "#b19062";
 const SMELL_CANVAS = "#e8ebe3";
+const CHAPTER_CANVAS = {
+  mist: "#e3e3e3",
+  ink: "#22222a",
+  stone: "#c1bbb1",
+  umber: "#3f3620",
+  ochre: TASTE_CANVAS,
+  sage: SMELL_CANVAS,
+};
 
 const chapters = [
   {
@@ -304,6 +312,17 @@ introVideo.addEventListener("ended", () => {
 
 function setCanvas(color) {
   document.documentElement.style.setProperty("--color-canvas", color);
+  document.documentElement.style.background = color;
+  document.body.style.background = color;
+}
+
+function screenCanvas(name) {
+  if (name === "archive" || name === "intro-1-2" || name === "intro-3-2") return CANVAS_ARCHIVE;
+  if (name === "chapter") {
+    const tone = chapters[state.chapter] && chapters[state.chapter].tone;
+    return CHAPTER_CANVAS[tone] || CANVAS_IDLE;
+  }
+  return CANVAS_IDLE;
 }
 
 function showScreen(name) {
@@ -317,15 +336,7 @@ function showScreen(name) {
     state.homeRewinding = false;
     screens.home.classList.remove("is-cutting");
   }
-  setCanvas(
-    name === "archive" || name === "intro-1-2" || name === "intro-3-2"
-      ? CANVAS_ARCHIVE
-      : name === "chapter" && state.chapter === TASTE_CHAPTER
-        ? TASTE_CANVAS
-        : name === "chapter" && state.chapter === SMELL_CHAPTER
-          ? SMELL_CANVAS
-          : CANVAS_IDLE
-  );
+  setCanvas(screenCanvas(name));
   state.screen = name;
   playVideos(screens[name]);
 }

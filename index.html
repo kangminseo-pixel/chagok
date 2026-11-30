@@ -11,7 +11,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="css/base.css?v=b19062" />
-    <link rel="stylesheet" href="css/app.css?v=fit1" />
+    <link rel="stylesheet" href="css/app.css?v=edge1" />
     <script
       type="module"
       src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"
@@ -40,15 +40,17 @@
             ></video>
             <button class="home-object" type="button" aria-label="시작"></button>
             <nav class="home-bar">
-              <button class="home-bar-link home-bar-home" type="button">HOME</button>
-              <img
-                class="home-bar-mark"
-                src="asset/icon/mark-bar.svg"
-                alt=""
-                width="66.6671"
-                height="36.2021"
-              />
-              <button class="home-bar-link home-bar-archive" type="button">ARHIVE</button>
+              <div class="home-bar-inner">
+                <button class="home-bar-link home-bar-home" type="button">HOME</button>
+                <img
+                  class="home-bar-mark"
+                  src="asset/icon/mark-bar.svg"
+                  alt=""
+                  width="66.6671"
+                  height="36.2021"
+                />
+                <button class="home-bar-link home-bar-archive" type="button">ARHIVE</button>
+              </div>
             </nav>
           </section>
 
@@ -86,7 +88,9 @@
               <article class="archive-card"></article>
             </div>
             <nav class="home-bar">
-              <button class="home-bar-link home-bar-close" type="button">CLOSE</button>
+              <div class="home-bar-inner">
+                <button class="home-bar-link home-bar-close" type="button">CLOSE</button>
+              </div>
             </nav>
           </section>
 
@@ -534,6 +538,6 @@
         </main>
       </div>
     </div>
-    <script src="js/app.js?v=114"></script>
+    <script src="js/app.js?v=115"></script>
   </body>
 </html>
