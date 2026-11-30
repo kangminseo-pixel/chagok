@@ -42,9 +42,38 @@ body {
   transform-origin: top left;
 }
 
+.frame::before {
+  content: "";
+  position: absolute;
+  left: var(--bleed-left, 0px);
+  top: var(--bleed-top, 0px);
+  z-index: 0;
+  width: var(--bleed-width, 100%);
+  height: var(--bleed-height, 100%);
+  pointer-events: none;
+  background: var(--color-canvas);
+}
+
+.bleed-video {
+  position: absolute;
+  left: var(--bleed-left, 0px);
+  top: var(--bleed-top, 0px);
+  z-index: 0;
+  width: var(--bleed-width, 100%);
+  height: var(--bleed-height, 100%);
+  object-fit: fill;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.bleed-video.is-on {
+  opacity: 1;
+}
+
 .screen {
   position: absolute;
   inset: 0;
+  z-index: 1;
   overflow: hidden;
 }
 

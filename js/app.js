@@ -169,6 +169,7 @@ const state = {
 const homeLoopEl = screens.home.querySelector(".home-loop");
 const homeCutEl = screens.home.querySelector(".home-cut");
 const homeObjectEl = screens.home.querySelector(".home-object");
+const bleedVideoEl = document.querySelector("#bleed-video");
 
 const sight = { hue: 40, sat: 0.62, value: 0.8, pickValue: 1 };
 const picks = {
@@ -204,14 +205,22 @@ function fitFrame() {
   viewportEl.style.width = "100%";
   viewportEl.style.height = "100%";
   viewportEl.style.transform = "none";
-  const scale = Math.min(box.width / FRAME_WIDTH, box.height / FRAME_HEIGHT);
+  const scale = Math.min(box.width / FRAME_WIDTH, box.height / FRAME_HEIGHT) || 1;
   const stageW = FRAME_WIDTH * scale;
   const stageH = FRAME_HEIGHT * scale;
+  const stageLeft = box.left + (box.width - stageW) / 2;
+  const stageTop = box.top + (box.height - stageH) / 2;
   stage.style.width = `${stageW}px`;
   stage.style.height = `${stageH}px`;
-  stage.style.left = `${box.left + (box.width - stageW) / 2}px`;
-  stage.style.top = `${box.top + (box.height - stageH) / 2}px`;
+  stage.style.left = `${stageLeft}px`;
+  stage.style.top = `${stageTop}px`;
   frame.style.transform = `scale(${scale})`;
+  const coverW = Math.max(window.innerWidth, document.documentElement.clientWidth, box.left + box.width);
+  const coverH = Math.max(window.innerHeight, document.documentElement.clientHeight, box.top + box.height);
+  frame.style.setProperty("--bleed-left", `${-stageLeft / scale}px`);
+  frame.style.setProperty("--bleed-top", `${-stageTop / scale}px`);
+  frame.style.setProperty("--bleed-width", `${coverW / scale}px`);
+  frame.style.setProperty("--bleed-height", `${coverH / scale}px`);
 }
 
 function playVideos(screen) {
@@ -348,6 +357,30 @@ function screenCanvas(name) {
   return CANVAS_IDLE;
 }
 
+function syncBleedVideo(name) {
+  if (!bleedVideoEl) return;
+  const screen = screens[name];
+  let source = null;
+  if (name === "home") source = state.homeCutting ? homeCutEl : homeLoopEl;
+  else if (screen) {
+    source =
+      screen.querySelector("video.ping-loop.is-on") ||
+      screen.querySelector("video.bg-video:not(.ping-loop):not(.home-cut)");
+  }
+  const src = source && (source.currentSrc || source.getAttribute("src"));
+  if (!src) {
+    bleedVideoEl.classList.remove("is-on");
+    bleedVideoEl.pause();
+    return;
+  }
+  if (bleedVideoEl.dataset.file !== src) {
+    bleedVideoEl.src = src;
+    bleedVideoEl.dataset.file = src;
+  }
+  bleedVideoEl.classList.add("is-on");
+  bleedVideoEl.play().catch(() => {});
+}
+
 function showScreen(name) {
   if (statusTimer && name !== "intro-1-2") {
     window.clearTimeout(statusTimer);
@@ -362,6 +395,7 @@ function showScreen(name) {
   setCanvas(screenCanvas(name));
   state.screen = name;
   playVideos(screens[name]);
+  syncBleedVideo(name);
 }
 
 function frameScale() {
@@ -386,6 +420,7 @@ function revealHomeCut() {
   homeCutEl.classList.add("is-on");
   screens.home.classList.add("is-cutting");
   setCanvas(CANVAS_CUT);
+  syncBleedVideo("home");
 }
 
 function restoreHomeLoop() {
@@ -399,6 +434,7 @@ function restoreHomeLoop() {
   state.homeScrubbed = false;
   setCanvas(CANVAS_IDLE);
   homeLoopEl.play().catch(() => {});
+  syncBleedVideo("home");
 }
 
 function startHomeCut() {
@@ -2396,6 +2432,7 @@ warmTasteVideos();
 warmSmoke();
 
 setCanvas(screenCanvas(state.screen));
+syncBleedVideo(state.screen);
 fitFrame();
 window.addEventListener("resize", fitFrame);
 window.addEventListener("orientationchange", () => setTimeout(fitFrame, 50));
