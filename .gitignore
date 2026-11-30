@@ -1,0 +1,16 @@
+.DS_Store
+**/.DS_Store
+
+asset/glb/02.glb
+asset/glb/05.glb
+asset/glb/05_2.glb
+asset/glb/05_3.glb
+asset/glb/05_4.glb
+asset/glb/05_4_drop.glb
+asset/glb/06.glb
+
+asset/video/smoke.mov
+asset/video/01.mp4
+asset/video/video_1.mp4
+asset/video/video_2_upscaled.mp4
+asset/video/*.sb-*
