@@ -376,7 +376,9 @@ function showScreen(name) {
     window.clearTimeout(statusTimer);
     statusTimer = 0;
   }
-  if (name !== "home") {
+  if (name === "home") {
+    restoreHomeLoop();
+  } else {
     state.homeCutting = false;
     state.homeScrubbing = false;
     state.homeRewinding = false;
@@ -2004,7 +2006,6 @@ memoSaveEl.addEventListener("click", closeMemo);
 
 function goHome() {
   closeMemo();
-  restoreHomeLoop();
   showScreen("home");
 }
 
@@ -2029,9 +2030,7 @@ document.querySelector(".home-bar-archive").addEventListener("click", () => {
   showScreen("archive");
 });
 
-document.querySelector(".home-bar-close").addEventListener("click", () => {
-  showScreen("home");
-});
+document.querySelector(".home-bar-close").addEventListener("click", goHome);
 
 homeObjectEl.addEventListener("click", (event) => {
   event.preventDefault();
