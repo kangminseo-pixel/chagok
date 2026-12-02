@@ -709,21 +709,23 @@ body {
 
 .orbit-hint {
   position: absolute;
-  top: 118px;
+  top: 40px;
   left: 50%;
-  z-index: 3;
-  width: 700px;
-  color: var(--color-ink);
+  z-index: 8;
+  width: 834px;
+  color: #17161b;
   font-weight: var(--font-weight-medium);
   text-align: center;
   pointer-events: none;
   opacity: 0;
+  visibility: hidden;
   transform: translateX(-50%);
-  transition: opacity 320ms ease;
+  transition: opacity 320ms ease, visibility 320ms ease;
 }
 
 .orbit-hint.is-on {
   opacity: 1;
+  visibility: visible;
 }
 
 .taste-stage {

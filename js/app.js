@@ -577,28 +577,16 @@ function setCopy(lines) {
 
 function showOrbitHint() {
   if (state.orbitHintSeen || state.chapter !== 0 || !orbitHintEl) return;
-  orbitHintEl.hidden = false;
-  requestAnimationFrame(() => orbitHintEl.classList.add("is-on"));
+  orbitHintEl.classList.add("is-on");
 }
 
 function dismissOrbitHint() {
-  if (!orbitHintEl || orbitHintEl.hidden && !orbitHintEl.classList.contains("is-on")) {
-    state.orbitHintSeen = true;
-    return;
-  }
   state.orbitHintSeen = true;
-  orbitHintEl.classList.remove("is-on");
-  const hide = () => {
-    if (!orbitHintEl.classList.contains("is-on")) orbitHintEl.hidden = true;
-  };
-  orbitHintEl.addEventListener("transitionend", hide, { once: true });
-  window.setTimeout(hide, 400);
+  if (orbitHintEl) orbitHintEl.classList.remove("is-on");
 }
 
 function hideOrbitHint() {
-  if (!orbitHintEl) return;
-  orbitHintEl.classList.remove("is-on");
-  orbitHintEl.hidden = true;
+  if (orbitHintEl) orbitHintEl.classList.remove("is-on");
 }
 
 function showStory(index) {
@@ -620,9 +608,10 @@ function showStory(index) {
   else showSheetAfterDrop();
   const motion = index <= SMELL_CHAPTER ? dropModelIn() : revealModel();
   showScreen("chapter");
-  motion.then(() => {
-    if (index === 0) showOrbitHint();
-  });
+  if (index === 0) {
+    motion.then(() => showOrbitHint());
+    window.setTimeout(() => showOrbitHint(), 900);
+  }
   if (index === 0) prefetchChapterModels();
   if (index === 1) prefetchCupModels();
   if (index === 2) prefetchSightModel();
@@ -2027,15 +2016,38 @@ let homePointer = null;
 let homeWheelLift = 0;
 let homeWheelTimer = 0;
 
+function startHomeTouchPlay() {
+  if (state.homeRewinding || state.screen !== "home") return;
+  if (!screens.home.classList.contains("is-cutting")) {
+    revealHomeCut();
+    try {
+      homeCutEl.currentTime = 0;
+    } catch (error) {}
+  }
+  state.homeScrubbed = true;
+  homeCutEl.muted = true;
+  homeCutEl.playbackRate = 1;
+  if (!state.homeCutting) {
+    state.homeCutting = true;
+    homeCutEl.play().catch(() => {});
+    watchHomeCut();
+    return;
+  }
+  if (homeCutEl.paused) homeCutEl.play().catch(() => {});
+}
+
 function beginHomeScrub() {
-  if (state.homeScrubbing || state.homeCutting) return;
+  if (state.homeRewinding) return;
+  state.homeCutting = false;
+  homeCutEl.pause();
+  if (state.homeScrubbing) return;
   state.homeScrubbing = true;
   state.homeScrubbed = true;
   revealHomeCut();
 }
 
 function applyHomeLift(lifted) {
-  if (state.homeCutting || state.homeRewinding) return;
+  if (state.homeRewinding) return;
   const slop = HOME_SCRUB_SLOP * frameScale();
   const range = HOME_DRAG_RANGE * frameScale();
   if (!state.homeScrubbing && lifted < slop) return;
@@ -2051,7 +2063,7 @@ function applyHomeLift(lifted) {
 
 screens.home.addEventListener("pointerdown", (event) => {
   if (state.screen !== "home") return;
-  if (state.homeCutting || state.homeRewinding) return;
+  if (state.homeRewinding) return;
   if (event.target.closest(".home-bar-link")) return;
   window.clearTimeout(homeWheelTimer);
   homeWheelLift = 0;
@@ -2061,6 +2073,7 @@ screens.home.addEventListener("pointerdown", (event) => {
     y: event.clientY,
     scrubbing: false,
   };
+  startHomeTouchPlay();
 });
 
 screens.home.addEventListener("pointermove", (event) => {
@@ -2090,10 +2103,11 @@ screens.home.addEventListener("pointercancel", () => {
 
 window.addEventListener("wheel", (event) => {
   if (state.screen !== "home") return;
-  if (state.homeCutting || state.homeRewinding) return;
+  if (state.homeRewinding) return;
   if (event.target.closest(".home-bar-link")) return;
   if (homePointer) return;
   event.preventDefault();
+  startHomeTouchPlay();
   const dy = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? HOME_DRAG_RANGE : 1);
   homeWheelLift = Math.max(0, homeWheelLift - dy);
   applyHomeLift(homeWheelLift);
@@ -2449,6 +2463,20 @@ modelEl.addEventListener("camera-change", (event) => {
   if (overlaySrc()) syncRockCamera(true);
   refreshClothShadow();
   if (event.detail && event.detail.source === "user-interaction") dismissOrbitHint();
+});
+modelEl.addEventListener("pointerdown", () => {
+  modelEl.dataset.orbitPress = "1";
+});
+modelEl.addEventListener("pointermove", (event) => {
+  if (modelEl.dataset.orbitPress !== "1") return;
+  if (Math.abs(event.movementX) + Math.abs(event.movementY) < 3) return;
+  dismissOrbitHint();
+});
+modelEl.addEventListener("pointerup", () => {
+  modelEl.dataset.orbitPress = "";
+});
+modelEl.addEventListener("pointercancel", () => {
+  modelEl.dataset.orbitPress = "";
 });
 livelyEl.addEventListener("load", () => {
   livelyEl.dataset.pending = "";
