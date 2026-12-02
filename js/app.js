@@ -377,6 +377,9 @@ function showScreen(name) {
     state.homeCutting = false;
     state.homeScrubbing = false;
     state.homeRewinding = false;
+    homePointer = null;
+    homeWheelLift = 0;
+    window.clearTimeout(homeWheelTimer);
     screens.home.classList.remove("is-cutting");
   }
   setCanvas(screenCanvas(name));
@@ -426,14 +429,35 @@ function startHomeCut() {
   if (state.homeCutting || state.homeScrubbing || state.homeRewinding || state.screen !== "home") return;
   state.homeCutting = true;
   revealHomeCut();
+  playHomeCutThrough(0);
+}
+
+function playHomeCutThrough(fromTime) {
+  if (state.screen !== "home") return;
+  state.homeCutting = true;
+  state.homeScrubbing = false;
+  state.homeRewinding = false;
   homeCutEl.muted = true;
   homeCutEl.playbackRate = HOME_CUT_RATE;
-  homeCutEl.currentTime = 0;
+  const duration = homeCutDuration();
+  if (duration && fromTime >= duration * HOME_DRAG_FINISH) {
+    showStatus();
+    return;
+  }
+  try {
+    homeCutEl.currentTime = Math.max(0, fromTime || 0);
+  } catch (error) {}
   homeCutEl.play().catch((error) => {
     if (error && error.name === "AbortError") return;
     showStatus();
   });
   watchHomeCut();
+}
+
+function finishHomeCut() {
+  if (state.screen !== "home") return;
+  if (!screens.home.classList.contains("is-cutting") && !state.homeScrubbing) return;
+  playHomeCutThrough(homeCutEl.currentTime || 0);
 }
 
 function watchHomeCut() {
@@ -1955,25 +1979,46 @@ document.querySelector(".home-bar-close").addEventListener("click", () => {
 });
 
 homeObjectEl.addEventListener("click", (event) => {
-  if (state.homeScrubbed || performance.now() < state.homeIgnoreClick) {
-    event.preventDefault();
-    return;
-  }
-  startHomeCut();
+  event.preventDefault();
 });
 
 let homePointer = null;
+let homeWheelLift = 0;
+let homeWheelTimer = 0;
+
+function beginHomeScrub() {
+  if (state.homeScrubbing || state.homeCutting) return;
+  state.homeScrubbing = true;
+  state.homeScrubbed = true;
+  revealHomeCut();
+}
+
+function applyHomeLift(lifted) {
+  if (state.homeCutting || state.homeRewinding) return;
+  const slop = HOME_SCRUB_SLOP * frameScale();
+  const range = HOME_DRAG_RANGE * frameScale();
+  if (!state.homeScrubbing && lifted < slop) return;
+  beginHomeScrub();
+  const progress = Math.min(1, Math.max(0, lifted / range));
+  const played = scrubHomeCut(progress);
+  if (played >= HOME_DRAG_FINISH) {
+    window.clearTimeout(homeWheelTimer);
+    homePointer = null;
+    showStatus();
+  }
+}
 
 screens.home.addEventListener("pointerdown", (event) => {
   if (state.screen !== "home") return;
   if (state.homeCutting || state.homeRewinding) return;
   if (event.target.closest(".home-bar-link")) return;
+  window.clearTimeout(homeWheelTimer);
+  homeWheelLift = 0;
   homePointer = {
     id: event.pointerId,
     x: event.clientX,
     y: event.clientY,
     scrubbing: false,
-    fromObject: Boolean(event.target.closest(".home-object")),
   };
 });
 
@@ -1981,42 +2026,44 @@ screens.home.addEventListener("pointermove", (event) => {
   if (!homePointer || event.pointerId !== homePointer.id) return;
   const lifted = homePointer.y - event.clientY;
   if (!homePointer.scrubbing) {
-    if (lifted < HOME_SCRUB_SLOP) return;
+    if (lifted < HOME_SCRUB_SLOP * frameScale()) return;
     homePointer.scrubbing = true;
-    state.homeScrubbing = true;
-    state.homeScrubbed = true;
     screens.home.setPointerCapture(event.pointerId);
-    revealHomeCut();
   }
-  const progress = Math.min(1, Math.max(0, lifted / (HOME_DRAG_RANGE * frameScale())));
-  scrubHomeCut(progress);
+  applyHomeLift(lifted);
 });
 
 screens.home.addEventListener("pointerup", (event) => {
   if (!homePointer || event.pointerId !== homePointer.id) return;
   const wasScrubbing = homePointer.scrubbing;
-  const fromObject = homePointer.fromObject;
   homePointer = null;
-  if (wasScrubbing) {
-    state.homeIgnoreClick = performance.now() + 400;
-    const duration = homeCutDuration();
-    const progress = duration ? homeCutEl.currentTime / duration : 0;
-    if (progress >= HOME_DRAG_FINISH) {
-      showStatus();
-      return;
-    }
-    rewindHomeCut();
-    return;
-  }
-  if (fromObject) startHomeCut();
+  if (wasScrubbing) finishHomeCut();
 });
 
 screens.home.addEventListener("pointercancel", () => {
   if (!homePointer) return;
   const wasScrubbing = homePointer.scrubbing;
   homePointer = null;
-  if (wasScrubbing) rewindHomeCut();
+  if (wasScrubbing) finishHomeCut();
 });
+
+window.addEventListener("wheel", (event) => {
+  if (state.screen !== "home") return;
+  if (state.homeCutting || state.homeRewinding) return;
+  if (event.target.closest(".home-bar-link")) return;
+  if (homePointer) return;
+  event.preventDefault();
+  const dy = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? HOME_DRAG_RANGE : 1);
+  homeWheelLift = Math.max(0, homeWheelLift - dy);
+  applyHomeLift(homeWheelLift);
+  window.clearTimeout(homeWheelTimer);
+  if (state.homeScrubbing && state.screen === "home") {
+    homeWheelTimer = window.setTimeout(() => {
+      homeWheelLift = 0;
+      finishHomeCut();
+    }, 180);
+  }
+}, { passive: false });
 
 document.querySelectorAll('[data-action="next"]').forEach((button) => {
   button.addEventListener("click", () => {
