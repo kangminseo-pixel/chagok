@@ -733,6 +733,11 @@ body {
   visibility: visible;
 }
 
+.screen-chapter[data-tone="ink"] .orbit-hint,
+.screen-chapter[data-tone="umber"] .orbit-hint {
+  color: var(--color-paper);
+}
+
 .taste-stage {
   position: absolute;
   top: 0;
