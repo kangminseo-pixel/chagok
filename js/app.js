@@ -2116,6 +2116,14 @@ finishChips.forEach((chip) => {
 const ARCHIVE_CARD_WIDTH = 230;
 const ARCHIVE_CARD_HEIGHT = 409;
 const FINISH_SHOT_SCALE = 2;
+const FINISH_LAYER_BOX = {
+  cloth: { x: 220, y: 530, w: 394, h: 300 },
+  rock: { x: 236, y: 428, w: 362, h: 250 },
+  cup: { x: 244, y: 350, w: 346, h: 230 },
+  leaf: { x: 244, y: 248, w: 346, h: 230 },
+  taste: { x: 232, y: 118, w: 370, h: 310 },
+};
+const ARCHIVE_STACK_CROP = { x: 220, y: 108, w: 394, h: 700 };
 
 function loadFinishImage(src) {
   return new Promise((resolve, reject) => {
@@ -2151,10 +2159,6 @@ function drawContainedImage(context, image, x, y, width, height) {
   context.drawImage(image, x + (width - dw) / 2, y + (height - dh) / 2, dw, dh);
 }
 
-function idleRgb() {
-  return [parseInt(CANVAS_IDLE.slice(1, 3), 16), parseInt(CANVAS_IDLE.slice(3, 5), 16), parseInt(CANVAS_IDLE.slice(5, 7), 16)];
-}
-
 function punchBackdrop(ctx, width, height) {
   const image = ctx.getImageData(0, 0, width, height);
   const pixels = image.data;
@@ -2164,13 +2168,11 @@ function punchBackdrop(ctx, width, height) {
   const r = corners.reduce((sum, i) => sum + pixels[i], 0) / 4;
   const g = corners.reduce((sum, i) => sum + pixels[i + 1], 0) / 4;
   const b = corners.reduce((sum, i) => sum + pixels[i + 2], 0) / 4;
-  const idle = idleRgb();
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
-  const nearIdle = Math.abs(r - idle[0]) < 22 && Math.abs(g - idle[1]) < 22 && Math.abs(b - idle[2]) < 22;
-  const nearBlack = max < 22;
-  if (!nearIdle && !nearBlack) return;
-  const thresh = 16;
+  const sat = max === 0 ? 0 : (max - min) / max;
+  if (sat > 0.12 && min > 40) return;
+  const thresh = 22;
   for (let i = 0; i < pixels.length; i += 4) {
     if (
       Math.abs(pixels[i] - r) <= thresh &&
@@ -2194,101 +2196,74 @@ function layerSourceCanvas(source) {
   return canvas;
 }
 
-async function drawViewerLayer(context, viewer, scale) {
-  if (!viewer || viewer.hidden) return;
+async function captureViewer(viewer) {
+  if (!viewer || viewer.hidden) return null;
   const opacity = Number(getComputedStyle(viewer).opacity);
-  if (opacity <= 0) return;
-  let source = null;
+  if (opacity <= 0) return null;
   const glCanvas = viewer.shadowRoot && viewer.shadowRoot.querySelector("canvas");
   try {
-    if (glCanvas && glCanvas.width) source = layerSourceCanvas(glCanvas);
-  } catch (error) {}
-  if (!source) {
-    const shot = finishLayerShot(viewer);
-    if (!shot || shot.length < 32) return;
-    try {
-      source = layerSourceCanvas(await loadFinishImage(shot));
-    } catch (error) {
-      return;
+    if (glCanvas && glCanvas.width) {
+      const source = layerSourceCanvas(glCanvas);
+      if (source) return { source, opacity };
     }
+  } catch (error) {}
+  const shot = finishLayerShot(viewer);
+  if (!shot || shot.length < 32) return null;
+  try {
+    const source = layerSourceCanvas(await loadFinishImage(shot));
+    return source ? { source, opacity } : null;
+  } catch (error) {
+    return null;
   }
-  if (!source) return;
+}
+
+function drawLayerBox(context, source, box, scale, opacity) {
   context.globalAlpha = opacity;
-  context.drawImage(
-    source,
-    viewer.offsetLeft * scale,
-    viewer.offsetTop * scale,
-    viewer.offsetWidth * scale,
-    viewer.offsetHeight * scale
-  );
+  context.drawImage(source, box.x * scale, box.y * scale, box.w * scale, box.h * scale);
   context.globalAlpha = 1;
 }
 
-function drawFinishWisps(context, scale) {
-  const smoke = document.querySelector("#finish-smoke");
-  if (!smoke) return;
-  const originX = smoke.offsetLeft;
-  const originY = smoke.offsetTop;
-  const baseY = originY + smoke.offsetHeight - 12;
-  const wisps = [
-    { left: 0.36, w: 128, h: 168, lift: 92, alpha: 0.26 },
-    { left: 0.5, w: 92, h: 140, lift: 118, alpha: 0.18 },
-    { left: 0.24, w: 108, h: 152, lift: 76, alpha: 0.22 },
-    { left: 0.54, w: 84, h: 128, lift: 104, alpha: 0.16 },
-    { left: 0.4, w: 118, h: 176, lift: 128, alpha: 0.2 },
-  ];
-  wisps.forEach((wisp) => {
-    const x = (originX + smoke.offsetWidth * wisp.left + wisp.w / 2) * scale;
-    const y = (baseY - wisp.lift - wisp.h / 2) * scale;
-    const rx = wisp.w * 0.72 * scale;
-    const ry = wisp.h * 0.72 * scale;
-    const glow = context.createRadialGradient(x, y + ry * 0.22, rx * 0.12, x, y, Math.max(rx, ry));
-    glow.addColorStop(0, `rgba(255,255,255,${wisp.alpha})`);
-    glow.addColorStop(0.45, `rgba(255,255,255,${wisp.alpha * 0.35})`);
-    glow.addColorStop(1, "rgba(255,255,255,0)");
-    context.fillStyle = glow;
-    context.beginPath();
-    context.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-    context.fill();
-  });
+function hexRgb(hex) {
+  return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 }
 
-function finishLayoutBounds(scale) {
-  const parts = [
-    finishClothEl,
-    finishRockEl,
-    finishRockLivelyEl,
-    finishCupEl,
-    finishCupLivelyEl,
-    finishLeafEl,
-    finishTasteEl,
-    document.querySelector("#finish-smoke"),
-  ].filter((el) => el && !el.hidden && Number(getComputedStyle(el).opacity || "1") > 0);
-  let minX = Infinity;
-  let minY = Infinity;
+function stackPixelBounds(context, width, height, fill) {
+  const pixels = context.getImageData(0, 0, width, height).data;
+  let minX = width;
+  let minY = height;
   let maxX = 0;
   let maxY = 0;
-  parts.forEach((el) => {
-    minX = Math.min(minX, el.offsetLeft);
-    minY = Math.min(minY, el.offsetTop);
-    maxX = Math.max(maxX, el.offsetLeft + el.offsetWidth);
-    maxY = Math.max(maxY, el.offsetTop + el.offsetHeight);
-  });
-  if (!Number.isFinite(minX)) {
-    const tower = document.querySelector("#finish-tower");
-    return { x: 0, y: 0, w: tower.offsetWidth * scale, h: tower.offsetHeight * scale };
+  for (let y = 0; y < height; y += 2) {
+    for (let x = 0; x < width; x += 2) {
+      const i = (y * width + x) * 4;
+      if (pixels[i + 3] < 12) continue;
+      if (
+        Math.abs(pixels[i] - fill[0]) < 12 &&
+        Math.abs(pixels[i + 1] - fill[1]) < 12 &&
+        Math.abs(pixels[i + 2] - fill[2]) < 12
+      ) {
+        continue;
+      }
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
   }
-  return {
-    x: minX * scale,
-    y: minY * scale,
-    w: (maxX - minX) * scale,
-    h: (maxY - minY) * scale,
-  };
+  if (maxX < minX) {
+    return {
+      x: ARCHIVE_STACK_CROP.x,
+      y: ARCHIVE_STACK_CROP.y,
+      w: ARCHIVE_STACK_CROP.w,
+      h: ARCHIVE_STACK_CROP.h,
+    };
+  }
+  return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
 }
 
-function archiveCrop(bounds, width, height) {
+function cardCrop(bounds, width, height) {
   const aspect = ARCHIVE_CARD_WIDTH / ARCHIVE_CARD_HEIGHT;
-  const pad = Math.round(Math.max(bounds.w, bounds.h) * 0.04);
+  const pad = Math.round(Math.max(bounds.w, bounds.h) * 0.06);
   let x = bounds.x - pad;
   let y = bounds.y - pad;
   let w = bounds.w + pad * 2;
@@ -2314,46 +2289,44 @@ function archiveCrop(bounds, width, height) {
 
 async function snapshotFinishTower() {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  if (finishTasteEl && typeof finishTasteEl.decode === "function") {
-    try {
-      await finishTasteEl.decode();
-    } catch (error) {}
-  }
-  const tower = document.querySelector("#finish-tower");
   const scale = FINISH_SHOT_SCALE;
-  const width = tower.offsetWidth * scale;
-  const height = tower.offsetHeight * scale;
+  const width = 834 * scale;
+  const height = 830 * scale;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d", { alpha: true, colorSpace: "srgb" }) || canvas.getContext("2d");
   context.fillStyle = CANVAS_ARCHIVE;
   context.fillRect(0, 0, width, height);
-  drawFinishWisps(context, scale);
 
   const layers = [
-    finishClothEl,
-    finishRockEl,
-    finishRockLivelyEl,
-    finishCupEl,
-    finishCupLivelyEl,
-    finishLeafEl,
+    [finishClothEl, FINISH_LAYER_BOX.cloth],
+    [finishRockEl, FINISH_LAYER_BOX.rock],
+    [finishRockLivelyEl, FINISH_LAYER_BOX.rock],
+    [finishCupEl, FINISH_LAYER_BOX.cup],
+    [finishCupLivelyEl, FINISH_LAYER_BOX.cup],
+    [finishLeafEl, FINISH_LAYER_BOX.leaf],
   ];
-  for (const viewer of layers) {
-    await drawViewerLayer(context, viewer, scale);
-  }
-  if (finishTasteEl && finishTasteEl.naturalWidth) {
-    drawContainedImage(
-      context,
-      finishTasteEl,
-      finishTasteEl.offsetLeft * scale,
-      finishTasteEl.offsetTop * scale,
-      finishTasteEl.offsetWidth * scale,
-      finishTasteEl.offsetHeight * scale
-    );
+  for (const [viewer, box] of layers) {
+    const captured = await captureViewer(viewer);
+    if (!captured) continue;
+    drawLayerBox(context, captured.source, box, scale, captured.opacity);
   }
 
-  const crop = archiveCrop(finishLayoutBounds(scale), width, height);
+  try {
+    const tasteSrc = (finishTasteEl && (finishTasteEl.currentSrc || finishTasteEl.src)) || "asset/image/0002.png";
+    const tasteImage = await loadFinishImage(tasteSrc);
+    drawContainedImage(
+      context,
+      tasteImage,
+      FINISH_LAYER_BOX.taste.x * scale,
+      FINISH_LAYER_BOX.taste.y * scale,
+      FINISH_LAYER_BOX.taste.w * scale,
+      FINISH_LAYER_BOX.taste.h * scale
+    );
+  } catch (error) {}
+
+  const crop = cardCrop(stackPixelBounds(context, width, height, hexRgb(CANVAS_ARCHIVE)), width, height);
   const output = document.createElement("canvas");
   output.width = ARCHIVE_CARD_WIDTH * scale;
   output.height = ARCHIVE_CARD_HEIGHT * scale;
