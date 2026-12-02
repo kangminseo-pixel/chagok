@@ -167,7 +167,7 @@ const state = {
   homeRewinding: false,
   homeScrubbed: false,
   homeIgnoreClick: 0,
-  orbitHintSeen: false,
+  orbitHintDismissed: false,
 };
 
 const homeLoopEl = screens.home.querySelector(".home-loop");
@@ -575,14 +575,27 @@ function setCopy(lines) {
   });
 }
 
-function showOrbitHint() {
-  if (state.orbitHintSeen || state.chapter !== 0 || !orbitHintEl) return;
+const ORBIT_HINTS = [
+  "다포를 잡고 돌려보세요",
+  "테이블을 잡고 돌려보세요",
+  "다기를 잡고 돌려보세요",
+  "찻잎을 잡고 돌려보세요",
+  "물방울을 잡고 돌려보세요",
+];
+
+function showOrbitHint(index) {
+  if (!orbitHintEl) return;
+  if (state.orbitHintDismissed) return;
+  if (state.screen !== "chapter" || state.chapter !== index) return;
+  const copy = ORBIT_HINTS[index];
+  if (!copy) return;
+  orbitHintEl.textContent = copy;
   orbitHintEl.classList.add("is-on");
 }
 
 function dismissOrbitHint() {
-  state.orbitHintSeen = true;
-  if (orbitHintEl) orbitHintEl.classList.remove("is-on");
+  state.orbitHintDismissed = true;
+  hideOrbitHint();
 }
 
 function hideOrbitHint() {
@@ -593,7 +606,8 @@ function showStory(index) {
   const chapter = chapters[index];
   state.chapter = index;
   state.phase = "story";
-  if (index !== 0) hideOrbitHint();
+  state.orbitHintDismissed = false;
+  hideOrbitHint();
   state.sliderTouched = false;
   state.colorPicked = false;
   clearSight();
@@ -608,9 +622,9 @@ function showStory(index) {
   else showSheetAfterDrop();
   const motion = index <= SMELL_CHAPTER ? dropModelIn() : revealModel();
   showScreen("chapter");
-  if (index === 0) {
-    motion.then(() => showOrbitHint());
-    window.setTimeout(() => showOrbitHint(), 900);
+  if (ORBIT_HINTS[index]) {
+    motion.then(() => showOrbitHint(index));
+    window.setTimeout(() => showOrbitHint(index), 900);
   }
   if (index === 0) prefetchChapterModels();
   if (index === 1) prefetchCupModels();
@@ -1527,6 +1541,7 @@ function holdTaste(event) {
   if (state.chapter !== TASTE_CHAPTER || !tasteStageEl.classList.contains("is-on")) return;
   if (tasteStageEl.classList.contains("is-drop-in") || tasteStageEl.classList.contains("is-drop-out") || tasteStageEl.classList.contains("is-above")) return;
   if (event.pointerType === "mouse" && event.button !== 0) return;
+  dismissOrbitHint();
   taste.holding = true;
   const video = tasteVideos[taste.shown];
   if (video) video.dataset.engaged = "1";
