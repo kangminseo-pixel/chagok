@@ -1113,15 +1113,16 @@ body {
 .continue:focus-visible,
 .start-tea:focus-visible,
 .slider input:focus-visible,
-.memo-toggle:focus-visible {
+.memo-toggle:focus-visible,
+.guide-home:focus-visible {
   outline: 2px solid var(--color-button);
   outline-offset: 3px;
 }
 
-.memo-toggle {
+.memo-toggle,
+.guide-home {
   position: absolute;
   top: 46px;
-  left: 703px;
   z-index: 7;
   display: flex;
   align-items: center;
@@ -1130,6 +1131,19 @@ body {
   height: 85px;
   border-radius: var(--radius-pill);
   background: var(--color-paper);
+}
+
+.memo-toggle {
+  left: 703px;
+}
+
+.guide-home {
+  left: 46px;
+}
+
+.screen-chapter[data-memo="open"] .guide-home,
+.screen-finish[data-memo="open"] .guide-home {
+  display: none !important;
 }
 
 .memo-icon {

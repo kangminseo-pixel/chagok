@@ -1987,6 +1987,16 @@ finishMemoToggleEl.addEventListener("click", () => {
 
 memoSaveEl.addEventListener("click", closeMemo);
 
+function goHome() {
+  closeMemo();
+  restoreHomeLoop();
+  showScreen("home");
+}
+
+document.querySelectorAll('[data-action="home"]').forEach((button) => {
+  button.addEventListener("click", goHome);
+});
+
 document.querySelectorAll(".memo-photo input").forEach((input) => {
   input.addEventListener("change", () => {
     const file = input.files && input.files[0];

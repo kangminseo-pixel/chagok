@@ -16,7 +16,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="css/base.css?v=b19062-4" />
-    <link rel="stylesheet" href="css/app.css?v=edge8" />
+    <link rel="stylesheet" href="css/app.css?v=edge9" />
     <script
       type="module"
       src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"
@@ -364,6 +364,9 @@
             <div class="smoke-stage" id="smoke-stage">
               <img class="smoke-frame" id="smoke-frame" alt="" draggable="false" />
             </div>
+            <button class="guide-home" type="button" data-action="home" aria-label="홈">
+              <img src="asset/icon/home.svg" alt="" width="51" height="51" />
+            </button>
             <button class="memo-toggle" type="button" id="memo-toggle" aria-label="메모">
               <img class="memo-icon" src="asset/icon/close.svg" alt="" width="46" height="46" />
             </button>
@@ -391,6 +394,9 @@
           </section>
 
           <section class="screen screen-finish" data-screen="finish" hidden>
+            <button class="guide-home" type="button" data-action="home" aria-label="홈">
+              <img src="asset/icon/home.svg" alt="" width="51" height="51" />
+            </button>
             <button class="memo-toggle" type="button" id="finish-memo-toggle" aria-label="메모">
               <img class="memo-icon" src="asset/icon/close.svg" alt="" width="46" height="46" />
             </button>
@@ -545,6 +551,6 @@
         </main>
       </div>
     </div>
-    <script src="js/app.js?v=127"></script>
+    <script src="js/app.js?v=128"></script>
   </body>
 </html>
