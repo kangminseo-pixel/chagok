@@ -547,12 +547,21 @@ function showStatus() {
   }, wait);
 }
 
+function skipStatus() {
+  if (state.screen !== "intro-1-2") return;
+  window.clearTimeout(statusTimer);
+  statusTimer = 0;
+  showIntroTwo();
+}
+
 function showIntroTwo() {
   if (state.screen === "intro-2") return;
   introVideo.dataset.holdEnd = "";
   introVideo.currentTime = 0;
   showScreen("intro-2");
 }
+
+screens["intro-1-2"].addEventListener("pointerup", skipStatus);
 
 function setCopy(lines) {
   bodyEl.replaceChildren();
