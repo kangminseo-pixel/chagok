@@ -143,6 +143,7 @@ const finishMemoToggleEl = document.querySelector("#finish-memo-toggle");
 const memoSheetEl = document.querySelector("#memo-sheet");
 const memoSaveEl = document.querySelector("#memo-save");
 const memoTextEl = document.querySelector("#memo-text");
+const finishTowerEl = document.querySelector("#finish-tower");
 const finishClothEl = document.querySelector("#finish-cloth");
 const finishRockEl = document.querySelector("#finish-rock");
 const finishRockLivelyEl = document.querySelector("#finish-rock-lively");
@@ -1865,16 +1866,14 @@ function warmFinishTower() {
 }
 
 function bindFinishViewer(viewer, src, onReady) {
+  if (!viewer) return;
   const file = src.split("/").pop().split("?")[0];
   const apply = () => {
     if (typeof onReady === "function") onReady(viewer);
   };
-  if (modelFile(viewer) === file && viewer.loaded) {
-    apply();
-    return;
-  }
   viewer.addEventListener("load", apply, { once: true });
   if (modelFile(viewer) !== file) viewer.src = src;
+  if (modelFile(viewer) === file && viewer.loaded) apply();
 }
 
 function setFinishMix(overlay, amount) {
@@ -1893,8 +1892,10 @@ function leafMaterialOf(viewer) {
   return material;
 }
 
-function applyFinishLeaf() {
-  const material = leafMaterialOf(finishLeafEl);
+function applyFinishLeaf(viewer, saved) {
+  if (!viewer) return;
+  const leaf = saved || sight;
+  const material = leafMaterialOf(viewer);
   if (!material) return;
   if (material.normalMap) {
     material.normalMap.channel = 1;
@@ -1903,17 +1904,17 @@ function applyFinishLeaf() {
   }
   if (material.normalScale) material.normalScale.set(2.4, -2.4);
   installSightHue(material);
-  const pbr = finishLeafEl.model && finishLeafEl.model.materials[0] && finishLeafEl.model.materials[0].pbrMetallicRoughness;
+  const pbr = viewer.model && viewer.model.materials[0] && viewer.model.materials[0].pbrMetallicRoughness;
   if (pbr) pbr.setBaseColorFactor([1, 1, 1, 1]);
   sightHueUniforms.shift.value = 1;
-  sightHueUniforms.hue.value = keptHue(sight.hue) / 360;
-  sightHueUniforms.sat.value = sight.sat;
-  sightHueUniforms.value.value = sight.value;
-  finishLeafEl.createTexture(SIGHT_HEIGHT).then((texture) => {
+  sightHueUniforms.hue.value = keptHue(leaf.hue) / 360;
+  sightHueUniforms.sat.value = leaf.sat;
+  sightHueUniforms.value.value = leaf.value;
+  viewer.createTexture(SIGHT_HEIGHT).then((texture) => {
     const symbols = Object.getOwnPropertySymbols(texture);
     const set = texture[symbols.find((symbol) => String(symbol) === "Symbol(correlatedObjects)")];
     const map = set ? [...set][0] : null;
-    const current = leafMaterialOf(finishLeafEl);
+    const current = leafMaterialOf(viewer);
     if (!map || !current) return;
     map.channel = 1;
     map.colorSpace = "";
@@ -1928,10 +1929,10 @@ function applyFinishLeaf() {
     current.specularIntensity = 0.2;
     current.envMapIntensity = 0.55;
     current.needsUpdate = true;
-    const scene = viewerScene(finishLeafEl);
+    const scene = viewerScene(viewer);
     if (scene && typeof scene.queueRender === "function") scene.queueRender();
   }).catch(() => {});
-  const scene = viewerScene(finishLeafEl);
+  const scene = viewerScene(viewer);
   if (scene && typeof scene.queueRender === "function") scene.queueRender();
 }
 
@@ -1957,10 +1958,9 @@ function showFinish() {
   setFinishMix(finishRockLivelyEl, picks.rock);
   setFinishMix(finishCupLivelyEl, picks.cup);
   resetFinishMood();
-  const tower = document.querySelector("#finish-tower");
-  tower.classList.remove("is-in");
-  void tower.offsetWidth;
-  tower.classList.add("is-in");
+  finishTowerEl.classList.remove("is-in");
+  void finishTowerEl.offsetWidth;
+  finishTowerEl.classList.add("is-in");
   showScreen("finish");
 }
 
@@ -2212,239 +2212,46 @@ finishChips.forEach((chip) => {
   });
 });
 
-const ARCHIVE_CARD_WIDTH = 230;
-const ARCHIVE_CARD_HEIGHT = 409;
-const FINISH_SHOT_SCALE = 2;
-const FINISH_LAYER_BOX = {
-  cloth: { x: 220, y: 530, w: 394, h: 300 },
-  rock: { x: 236, y: 428, w: 362, h: 250 },
-  cup: { x: 244, y: 350, w: 346, h: 230 },
-  leaf: { x: 244, y: 248, w: 346, h: 230 },
-  taste: { x: 232, y: 118, w: 370, h: 310 },
-};
-const ARCHIVE_STACK_CROP = { x: 220, y: 108, w: 394, h: 700 };
-
-function loadFinishImage(src) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = reject;
-    image.src = src;
-  });
+function captureFinishState() {
+  return {
+    cloth: picks.cloth,
+    rock: picks.rock,
+    cup: picks.cup,
+    hue: sight.hue,
+    sat: sight.sat,
+    value: sight.value,
+    tasteSrc: (finishTasteEl && (finishTasteEl.currentSrc || finishTasteEl.src)) || "asset/image/0002.png",
+  };
 }
 
-function finishLayerShot(viewer) {
-  if (!viewer || viewer.hidden) return "";
-  const opacity = Number(getComputedStyle(viewer).opacity);
-  if (opacity <= 0) return "";
-  try {
-    if (typeof viewer.toDataURL === "function") return viewer.toDataURL("image/png");
-  } catch (error) {}
-  const canvas = viewer.shadowRoot && viewer.shadowRoot.querySelector("canvas");
-  try {
-    return canvas ? canvas.toDataURL("image/png") : "";
-  } catch (error) {
-    return "";
-  }
+function hydrateFinishTower(tower, saved) {
+  const cloth = tower.querySelector(".finish-cloth");
+  const rock = tower.querySelector(".finish-rock");
+  const rockLively = tower.querySelector(".finish-rock-lively");
+  const cup = tower.querySelector(".finish-cup");
+  const cupLively = tower.querySelector(".finish-cup-lively");
+  const leaf = tower.querySelector(".finish-leaf");
+  const taste = tower.querySelector(".finish-taste");
+  bindFinishViewer(cloth, CHAPTER_MODELS[0], () => applyClothFrame(cloth, saved.cloth));
+  bindFinishViewer(rock, CHAPTER_MODELS[1]);
+  bindFinishViewer(rockLively, ROCK_LIVELY, () => setFinishMix(rockLively, saved.rock));
+  bindFinishViewer(cup, CHAPTER_MODELS[2]);
+  bindFinishViewer(cupLively, CUP_LIGHT, () => setFinishMix(cupLively, saved.cup));
+  bindFinishViewer(leaf, CHAPTER_MODELS[3], (viewer) => applyFinishLeaf(viewer, saved));
+  setFinishMix(rockLively, saved.rock);
+  setFinishMix(cupLively, saved.cup);
+  if (taste && saved.tasteSrc) taste.src = saved.tasteSrc;
 }
 
-function drawContainedImage(context, image, x, y, width, height) {
-  const natW = image.naturalWidth || image.width;
-  const natH = image.naturalHeight || image.height;
-  if (!natW || !natH) return;
-  const scale = Math.min(width / natW, height / natH);
-  const dw = natW * scale;
-  const dh = natH * scale;
-  context.drawImage(image, x + (width - dw) / 2, y + (height - dh) / 2, dw, dh);
+function cloneFinishTower() {
+  const tower = finishTowerEl.cloneNode(true);
+  tower.removeAttribute("id");
+  tower.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+  tower.classList.add("is-in");
+  return tower;
 }
 
-function punchBackdrop(ctx, width, height) {
-  const image = ctx.getImageData(0, 0, width, height);
-  const pixels = image.data;
-  const at = (x, y) => (y * width + x) * 4;
-  const corners = [at(0, 0), at(width - 1, 0), at(0, height - 1), at(width - 1, height - 1)];
-  if (corners.every((i) => pixels[i + 3] < 24)) return;
-  const r = corners.reduce((sum, i) => sum + pixels[i], 0) / 4;
-  const g = corners.reduce((sum, i) => sum + pixels[i + 1], 0) / 4;
-  const b = corners.reduce((sum, i) => sum + pixels[i + 2], 0) / 4;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const sat = max === 0 ? 0 : (max - min) / max;
-  if (sat > 0.12 && min > 40) return;
-  const thresh = 22;
-  for (let i = 0; i < pixels.length; i += 4) {
-    if (
-      Math.abs(pixels[i] - r) <= thresh &&
-      Math.abs(pixels[i + 1] - g) <= thresh &&
-      Math.abs(pixels[i + 2] - b) <= thresh
-    ) {
-      pixels[i + 3] = 0;
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-}
-
-function layerSourceCanvas(source) {
-  const canvas = document.createElement("canvas");
-  canvas.width = source.width || source.naturalWidth;
-  canvas.height = source.height || source.naturalHeight;
-  if (!canvas.width || !canvas.height) return null;
-  const ctx = canvas.getContext("2d", { alpha: true });
-  ctx.drawImage(source, 0, 0);
-  punchBackdrop(ctx, canvas.width, canvas.height);
-  return canvas;
-}
-
-async function captureViewer(viewer) {
-  if (!viewer || viewer.hidden) return null;
-  const opacity = Number(getComputedStyle(viewer).opacity);
-  if (opacity <= 0) return null;
-  const glCanvas = viewer.shadowRoot && viewer.shadowRoot.querySelector("canvas");
-  try {
-    if (glCanvas && glCanvas.width) {
-      const source = layerSourceCanvas(glCanvas);
-      if (source) return { source, opacity };
-    }
-  } catch (error) {}
-  const shot = finishLayerShot(viewer);
-  if (!shot || shot.length < 32) return null;
-  try {
-    const source = layerSourceCanvas(await loadFinishImage(shot));
-    return source ? { source, opacity } : null;
-  } catch (error) {
-    return null;
-  }
-}
-
-function drawLayerBox(context, source, box, scale, opacity) {
-  context.globalAlpha = opacity;
-  context.drawImage(source, box.x * scale, box.y * scale, box.w * scale, box.h * scale);
-  context.globalAlpha = 1;
-}
-
-function hexRgb(hex) {
-  return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-}
-
-function stackPixelBounds(context, width, height, fill) {
-  const pixels = context.getImageData(0, 0, width, height).data;
-  let minX = width;
-  let minY = height;
-  let maxX = 0;
-  let maxY = 0;
-  for (let y = 0; y < height; y += 2) {
-    for (let x = 0; x < width; x += 2) {
-      const i = (y * width + x) * 4;
-      if (pixels[i + 3] < 12) continue;
-      if (
-        Math.abs(pixels[i] - fill[0]) < 12 &&
-        Math.abs(pixels[i + 1] - fill[1]) < 12 &&
-        Math.abs(pixels[i + 2] - fill[2]) < 12
-      ) {
-        continue;
-      }
-      if (x < minX) minX = x;
-      if (y < minY) minY = y;
-      if (x > maxX) maxX = x;
-      if (y > maxY) maxY = y;
-    }
-  }
-  if (maxX < minX) {
-    return {
-      x: ARCHIVE_STACK_CROP.x,
-      y: ARCHIVE_STACK_CROP.y,
-      w: ARCHIVE_STACK_CROP.w,
-      h: ARCHIVE_STACK_CROP.h,
-    };
-  }
-  return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
-}
-
-function cardCrop(bounds, width, height) {
-  const aspect = ARCHIVE_CARD_WIDTH / ARCHIVE_CARD_HEIGHT;
-  const pad = Math.round(Math.max(bounds.w, bounds.h) * 0.06);
-  let x = bounds.x - pad;
-  let y = bounds.y - pad;
-  let w = bounds.w + pad * 2;
-  let h = bounds.h + pad * 2;
-  if (w / h > aspect) {
-    h = w / aspect;
-    y = bounds.y + bounds.h / 2 - h / 2;
-  } else {
-    w = h * aspect;
-    x = bounds.x + bounds.w / 2 - w / 2;
-  }
-  if (w > width || h > height) {
-    const fit = Math.min(width / w, height / h);
-    w *= fit;
-    h *= fit;
-    x = bounds.x + bounds.w / 2 - w / 2;
-    y = bounds.y + bounds.h / 2 - h / 2;
-  }
-  x = Math.min(Math.max(0, x), width - w);
-  y = Math.min(Math.max(0, y), height - h);
-  return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
-}
-
-async function snapshotFinishTower() {
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  const scale = FINISH_SHOT_SCALE;
-  const width = 834 * scale;
-  const height = 830 * scale;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d", { alpha: true, colorSpace: "srgb" }) || canvas.getContext("2d");
-  context.fillStyle = CANVAS_ARCHIVE;
-  context.fillRect(0, 0, width, height);
-
-  const layers = [
-    [finishClothEl, FINISH_LAYER_BOX.cloth],
-    [finishRockEl, FINISH_LAYER_BOX.rock],
-    [finishRockLivelyEl, FINISH_LAYER_BOX.rock],
-    [finishCupEl, FINISH_LAYER_BOX.cup],
-    [finishCupLivelyEl, FINISH_LAYER_BOX.cup],
-    [finishLeafEl, FINISH_LAYER_BOX.leaf],
-  ];
-  for (const [viewer, box] of layers) {
-    const captured = await captureViewer(viewer);
-    if (!captured) continue;
-    drawLayerBox(context, captured.source, box, scale, captured.opacity);
-  }
-
-  try {
-    const tasteSrc = (finishTasteEl && (finishTasteEl.currentSrc || finishTasteEl.src)) || "asset/image/0002.png";
-    const tasteImage = await loadFinishImage(tasteSrc);
-    drawContainedImage(
-      context,
-      tasteImage,
-      FINISH_LAYER_BOX.taste.x * scale,
-      FINISH_LAYER_BOX.taste.y * scale,
-      FINISH_LAYER_BOX.taste.w * scale,
-      FINISH_LAYER_BOX.taste.h * scale
-    );
-  } catch (error) {}
-
-  const crop = cardCrop(stackPixelBounds(context, width, height, hexRgb(CANVAS_ARCHIVE)), width, height);
-  const output = document.createElement("canvas");
-  output.width = ARCHIVE_CARD_WIDTH * scale;
-  output.height = ARCHIVE_CARD_HEIGHT * scale;
-  const out = output.getContext("2d", { colorSpace: "srgb" }) || output.getContext("2d");
-  out.fillStyle = CANVAS_ARCHIVE;
-  out.fillRect(0, 0, output.width, output.height);
-  out.drawImage(canvas, crop.x, crop.y, crop.w, crop.h, 0, 0, output.width, output.height);
-  return output.toDataURL("image/png");
-}
-
-function placeArchivePhoto(dataUrl) {
-  const cards = [...document.querySelectorAll(".archive-card")];
-  const card = cards.find((item) => !item.querySelector(".archive-card-photo")) || cards[0];
-  if (!card) return;
-  card.replaceChildren();
-  const photo = document.createElement("img");
-  photo.className = "archive-card-photo";
-  photo.src = dataUrl;
-  photo.alt = "우롱차";
+function archiveHeart() {
   const heart = document.createElement("span");
   heart.className = "archive-heart";
   const icon = document.createElement("img");
@@ -2453,15 +2260,26 @@ function placeArchivePhoto(dataUrl) {
   icon.width = 30;
   icon.height = 30;
   heart.append(icon);
-  card.append(photo, heart);
+  return heart;
 }
 
-finishSaveEl.addEventListener("click", async () => {
+function placeArchiveTower(saved) {
+  const cards = [...document.querySelectorAll(".archive-card")];
+  const card = cards.find((item) => !item.querySelector(".finish-tower")) || cards[0];
+  if (!card) return;
+  const fit = document.createElement("div");
+  fit.className = "archive-tower-fit";
+  const tower = cloneFinishTower();
+  fit.append(tower);
+  card.replaceChildren(fit, archiveHeart());
+  hydrateFinishTower(tower, saved);
+}
+
+finishSaveEl.addEventListener("click", () => {
   if (!state.mood || state.memoOpen || finishSaveEl.dataset.saving === "1") return;
   finishSaveEl.dataset.saving = "1";
   try {
-    const photo = await snapshotFinishTower();
-    if (photo) placeArchivePhoto(photo);
+    placeArchiveTower(captureFinishState());
   } finally {
     finishSaveEl.dataset.saving = "";
     showScreen("archive");
