@@ -171,7 +171,6 @@ const state = {
 const homeLoopEl = screens.home.querySelector(".home-loop");
 const homeCutEl = screens.home.querySelector(".home-cut");
 const homeObjectEl = screens.home.querySelector(".home-object");
-const bleedVideoEl = document.querySelector("#bleed-video");
 
 const sight = { hue: 40, sat: 0.62, value: 0.8, pickValue: 1 };
 const picks = {
@@ -369,30 +368,6 @@ function screenCanvas(name) {
   return CANVAS_IDLE;
 }
 
-function syncBleedVideo(name) {
-  if (!bleedVideoEl) return;
-  const screen = screens[name];
-  let source = null;
-  if (name === "home") source = state.homeCutting ? homeCutEl : homeLoopEl;
-  else if (screen) {
-    source =
-      screen.querySelector("video.ping-loop.is-on") ||
-      screen.querySelector("video.bg-video:not(.ping-loop):not(.home-cut)");
-  }
-  const src = source && (source.currentSrc || source.getAttribute("src"));
-  if (!src) {
-    bleedVideoEl.classList.remove("is-on");
-    bleedVideoEl.pause();
-    return;
-  }
-  if (bleedVideoEl.dataset.file !== src) {
-    bleedVideoEl.src = src;
-    bleedVideoEl.dataset.file = src;
-  }
-  bleedVideoEl.classList.add("is-on");
-  bleedVideoEl.play().catch(() => {});
-}
-
 function showScreen(name) {
   if (statusTimer && name !== "intro-1-2") {
     window.clearTimeout(statusTimer);
@@ -407,7 +382,6 @@ function showScreen(name) {
   setCanvas(screenCanvas(name));
   state.screen = name;
   playVideos(screens[name]);
-  syncBleedVideo(name);
   fitFrame();
 }
 
@@ -433,7 +407,6 @@ function revealHomeCut() {
   homeCutEl.classList.add("is-on");
   screens.home.classList.add("is-cutting");
   setCanvas(CANVAS_CUT);
-  syncBleedVideo("home");
 }
 
 function restoreHomeLoop() {
@@ -447,7 +420,6 @@ function restoreHomeLoop() {
   state.homeScrubbed = false;
   setCanvas(CANVAS_IDLE);
   homeLoopEl.play().catch(() => {});
-  syncBleedVideo("home");
 }
 
 function startHomeCut() {
@@ -2418,7 +2390,6 @@ warmTasteVideos();
 warmSmoke();
 
 setCanvas(screenCanvas(state.screen));
-syncBleedVideo(state.screen);
 fitFrame();
 window.addEventListener("resize", fitFrame);
 window.addEventListener("orientationchange", () => setTimeout(fitFrame, 50));
