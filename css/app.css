@@ -709,13 +709,18 @@ body {
 
 .orbit-hint {
   position: absolute;
-  top: 40px;
+  top: 46px;
   left: 50%;
   z-index: 8;
-  width: 834px;
-  color: #17161b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 572px;
+  height: 85px;
+  color: var(--color-ink);
   font-weight: var(--font-weight-medium);
   text-align: center;
+  white-space: nowrap;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
