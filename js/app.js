@@ -152,6 +152,7 @@ const finishLeafEl = document.querySelector("#finish-leaf");
 const finishTasteEl = document.querySelector("#finish-taste");
 const finishSaveEl = document.querySelector("#finish-save");
 const finishChips = [...document.querySelectorAll(".finish-chip")];
+const orbitHintEl = document.querySelector("#orbit-hint");
 
 const state = {
   screen: "home",
@@ -166,6 +167,7 @@ const state = {
   homeRewinding: false,
   homeScrubbed: false,
   homeIgnoreClick: 0,
+  orbitHintSeen: false,
 };
 
 const homeLoopEl = screens.home.querySelector(".home-loop");
@@ -573,10 +575,37 @@ function setCopy(lines) {
   });
 }
 
+function showOrbitHint() {
+  if (state.orbitHintSeen || state.chapter !== 0 || !orbitHintEl) return;
+  orbitHintEl.hidden = false;
+  requestAnimationFrame(() => orbitHintEl.classList.add("is-on"));
+}
+
+function dismissOrbitHint() {
+  if (!orbitHintEl || orbitHintEl.hidden && !orbitHintEl.classList.contains("is-on")) {
+    state.orbitHintSeen = true;
+    return;
+  }
+  state.orbitHintSeen = true;
+  orbitHintEl.classList.remove("is-on");
+  const hide = () => {
+    if (!orbitHintEl.classList.contains("is-on")) orbitHintEl.hidden = true;
+  };
+  orbitHintEl.addEventListener("transitionend", hide, { once: true });
+  window.setTimeout(hide, 400);
+}
+
+function hideOrbitHint() {
+  if (!orbitHintEl) return;
+  orbitHintEl.classList.remove("is-on");
+  orbitHintEl.hidden = true;
+}
+
 function showStory(index) {
   const chapter = chapters[index];
   state.chapter = index;
   state.phase = "story";
+  if (index !== 0) hideOrbitHint();
   state.sliderTouched = false;
   state.colorPicked = false;
   clearSight();
@@ -591,6 +620,9 @@ function showStory(index) {
   else showSheetAfterDrop();
   const motion = index <= SMELL_CHAPTER ? dropModelIn() : revealModel();
   showScreen("chapter");
+  motion.then(() => {
+    if (index === 0) showOrbitHint();
+  });
   if (index === 0) prefetchChapterModels();
   if (index === 1) prefetchCupModels();
   if (index === 2) prefetchSightModel();
@@ -2412,10 +2444,11 @@ modelEl.addEventListener("load", () => {
   applySightSurface();
   refreshClothShadow();
 });
-modelEl.addEventListener("camera-change", () => {
+modelEl.addEventListener("camera-change", (event) => {
   clampZoom();
   if (overlaySrc()) syncRockCamera(true);
   refreshClothShadow();
+  if (event.detail && event.detail.source === "user-interaction") dismissOrbitHint();
 });
 livelyEl.addEventListener("load", () => {
   livelyEl.dataset.pending = "";

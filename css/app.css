@@ -707,6 +707,25 @@ body {
   display: none;
 }
 
+.orbit-hint {
+  position: absolute;
+  top: 118px;
+  left: 50%;
+  z-index: 3;
+  width: 700px;
+  color: var(--color-ink);
+  font-weight: var(--font-weight-medium);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 320ms ease;
+}
+
+.orbit-hint.is-on {
+  opacity: 1;
+}
+
 .taste-stage {
   position: absolute;
   top: 0;
