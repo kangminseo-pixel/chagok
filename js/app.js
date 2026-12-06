@@ -260,20 +260,54 @@ function visibleBox() {
   };
 }
 
+let coverMaxW = 0;
+let coverMaxH = 0;
+let canvasColor = CANVAS_IDLE;
+
+function paintShell(coverH, inkTop) {
+  const canvas = canvasColor || screenCanvas(state.screen);
+  const html = document.documentElement;
+  html.style.minHeight = `${coverH}px`;
+  document.body.style.minHeight = `${coverH}px`;
+  if (inkTop != null) {
+    const fill = `linear-gradient(${canvas} 0px, ${canvas} ${inkTop}px, #000000 ${inkTop}px, #000000 100%)`;
+    html.style.background = fill;
+    html.style.backgroundColor = canvas;
+    html.style.backgroundImage = fill;
+    document.body.style.background = fill;
+    document.body.style.backgroundColor = "#000000";
+    document.body.style.backgroundImage = fill;
+    return;
+  }
+  html.style.backgroundImage = "none";
+  html.style.background = canvas;
+  html.style.backgroundColor = canvas;
+  document.body.style.backgroundImage = "none";
+  document.body.style.background = canvas;
+  document.body.style.backgroundColor = canvas;
+}
+
 function fitFrame() {
   const box = visibleBox();
   viewportEl.style.inset = "0px";
   viewportEl.style.width = "100%";
   viewportEl.style.height = "100%";
+  viewportEl.style.minHeight = "100lvh";
   viewportEl.style.transform = "none";
   const scale = Math.min(box.width / FRAME_WIDTH, box.height / FRAME_HEIGHT) || 1;
   const stageW = FRAME_WIDTH * scale;
   const stageH = FRAME_HEIGHT * scale;
-  const coverW = Math.max(window.innerWidth, document.documentElement.clientWidth, box.left + box.width);
-  const coverH = Math.max(window.innerHeight, document.documentElement.clientHeight, box.top + box.height);
+  const visibleBottom = box.top + box.height;
+  const visibleRight = box.left + box.width;
+  coverMaxW = Math.max(coverMaxW, window.innerWidth, document.documentElement.clientWidth, visibleRight);
+  coverMaxH = Math.max(coverMaxH, window.innerHeight, document.documentElement.clientHeight, visibleBottom);
+  const coverW = coverMaxW;
+  const coverH = coverMaxH;
   const pinBottom = state.screen === "home" || state.screen === "archive";
   const stageLeft = box.left + (box.width - stageW) / 2;
-  const stageTop = pinBottom ? Math.max(0, coverH - stageH) : box.top + (box.height - stageH) / 2;
+  const stageTop = pinBottom
+    ? Math.max(0, visibleBottom - stageH)
+    : box.top + (box.height - stageH) / 2;
   stage.style.width = `${stageW}px`;
   stage.style.height = `${stageH}px`;
   stage.style.left = `${stageLeft}px`;
@@ -283,15 +317,20 @@ function fitFrame() {
   frame.style.setProperty("--bleed-top", `${-stageTop / scale}px`);
   frame.style.setProperty("--bleed-width", `${coverW / scale}px`);
   frame.style.setProperty("--bleed-height", `${coverH / scale}px`);
-  if (!bottomInkEl) return;
+  if (!bottomInkEl) {
+    paintShell(coverH, null);
+    return;
+  }
   if (!pinBottom) {
     bottomInkEl.hidden = true;
+    paintShell(coverH, null);
     return;
   }
   const inkTop = stageTop + HOME_BAR_Y * scale;
   bottomInkEl.hidden = false;
   bottomInkEl.style.top = `${inkTop}px`;
   bottomInkEl.style.height = `${Math.max(0, coverH - inkTop)}px`;
+  paintShell(coverH, inkTop);
 }
 
 function playVideos(screen) {
@@ -407,16 +446,14 @@ function setThemeColor(color) {
 }
 
 function setCanvas(color) {
+  canvasColor = color;
   document.documentElement.style.setProperty("--color-canvas", color);
-  document.documentElement.style.background = color;
-  document.documentElement.style.backgroundColor = color;
-  document.body.style.background = color;
-  document.body.style.backgroundColor = color;
   viewportEl.style.background = color;
   viewportEl.style.backgroundColor = color;
   frame.style.background = color;
   frame.style.backgroundColor = color;
   setThemeColor(color);
+  fitFrame();
 }
 
 function screenCanvas(name) {
