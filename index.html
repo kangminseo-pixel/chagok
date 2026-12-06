@@ -17,7 +17,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="css/base.css?v=vib12" />
-    <link rel="stylesheet" href="css/app.css?v=vib64" />
+    <link rel="stylesheet" href="css/app.css?v=vib65" />
     <script
       type="module"
       src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"
@@ -393,117 +393,25 @@
             <div class="finish-board" id="finish-board">
               <article class="finish-cell" data-tone="mist" data-sense="cloth">
                 <div class="finish-cell-stage">
-                  <model-viewer
-                    id="finish-cloth"
-                    class="finish-layer finish-cloth"
-                    alt="다포"
-                    camera-orbit="400deg 76deg auto"
-                    field-of-view="28deg"
-                    min-field-of-view="28deg"
-                    max-field-of-view="28deg"
-                    shadow-intensity="0"
-                    exposure="1.05"
-                    interaction-prompt="none"
-                    disable-zoom
-                    disable-pan
-                    disable-tap
-                    loading="eager"
-                  ></model-viewer>
+                  <img class="finish-layer finish-snap finish-cloth" id="finish-cloth" alt="" />
                 </div>
                 <p class="finish-cell-label"><span>01</span>상황</p>
               </article>
               <article class="finish-cell" data-tone="ink" data-sense="rock">
                 <div class="finish-cell-stage">
-                  <model-viewer
-                    id="finish-rock"
-                    class="finish-layer finish-rock"
-                    alt="돌"
-                    camera-orbit="400deg 76deg auto"
-                    field-of-view="28deg"
-                    min-field-of-view="28deg"
-                    max-field-of-view="28deg"
-                    shadow-intensity="0"
-                    exposure="1.05"
-                    interaction-prompt="none"
-                    disable-zoom
-                    disable-pan
-                    disable-tap
-                    loading="eager"
-                  ></model-viewer>
-                  <model-viewer
-                    id="finish-rock-lively"
-                    class="finish-layer finish-rock-lively"
-                    alt=""
-                    camera-orbit="400deg 76deg auto"
-                    field-of-view="28deg"
-                    min-field-of-view="28deg"
-                    max-field-of-view="28deg"
-                    shadow-intensity="0"
-                    exposure="1.05"
-                    interaction-prompt="none"
-                    disable-zoom
-                    disable-pan
-                    disable-tap
-                    loading="eager"
-                  ></model-viewer>
+                  <img class="finish-layer finish-snap finish-rock" id="finish-rock" alt="" />
                 </div>
                 <p class="finish-cell-label"><span>02</span>공간 · 환경</p>
               </article>
               <article class="finish-cell" data-tone="stone" data-sense="cup">
                 <div class="finish-cell-stage">
-                  <model-viewer
-                    id="finish-cup"
-                    class="finish-layer finish-cup"
-                    alt="백자"
-                    camera-orbit="400deg 76deg auto"
-                    field-of-view="28deg"
-                    min-field-of-view="28deg"
-                    max-field-of-view="28deg"
-                    shadow-intensity="0"
-                    exposure="1.05"
-                    interaction-prompt="none"
-                    disable-zoom
-                    disable-pan
-                    disable-tap
-                    loading="eager"
-                  ></model-viewer>
-                  <model-viewer
-                    id="finish-cup-lively"
-                    class="finish-layer finish-cup-lively"
-                    alt=""
-                    camera-orbit="400deg 76deg auto"
-                    field-of-view="28deg"
-                    min-field-of-view="28deg"
-                    max-field-of-view="28deg"
-                    shadow-intensity="0"
-                    exposure="1.05"
-                    interaction-prompt="none"
-                    disable-zoom
-                    disable-pan
-                    disable-tap
-                    loading="eager"
-                  ></model-viewer>
+                  <img class="finish-layer finish-snap finish-cup" id="finish-cup" alt="" />
                 </div>
                 <p class="finish-cell-label"><span>03</span>사회적 맥락</p>
               </article>
               <article class="finish-cell" data-tone="umber" data-sense="leaf">
                 <div class="finish-cell-stage">
-                  <model-viewer
-                    id="finish-leaf"
-                    class="finish-layer finish-leaf"
-                    alt="찻잎"
-                    camera-orbit="400deg 78deg auto"
-                    field-of-view="30deg"
-                    min-field-of-view="30deg"
-                    max-field-of-view="30deg"
-                    shadow-intensity="0"
-                    exposure="1.35"
-                    interaction-prompt="none"
-                    disable-zoom
-                    disable-pan
-                    disable-tap
-                    loading="eager"
-                  ></model-viewer>
+                  <img class="finish-layer finish-snap finish-leaf" id="finish-leaf" alt="" />
                 </div>
                 <p class="finish-cell-label"><span>04</span>시각</p>
               </article>
@@ -562,6 +470,6 @@
         </main>
       </div>
     </div>
-    <script src="js/app.js?v=218"></script>
+    <script src="js/app.js?v=219"></script>
   </body>
 </html>

@@ -1530,24 +1530,20 @@ body {
   --progress-bar-height: 0px;
 }
 
-.finish-layer::part(default-progress-bar) {
-  display: none;
-}
-
-.finish-rock-lively,
-.finish-cup-lively {
-  opacity: 0;
+.finish-snap {
+  object-fit: contain;
+  object-position: center 46%;
 }
 
 .finish-cloth,
 .finish-rock,
-.finish-rock-lively {
-  transform: scale(1.2);
+.finish-cup {
+  transform: scale(1.42);
   transform-origin: center center;
 }
 
 .finish-leaf {
-  transform: scale(1.1);
+  transform: scale(1.28);
   transform-origin: center center;
 }
 

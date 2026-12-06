@@ -155,9 +155,7 @@ const memoTextEl = document.querySelector("#memo-text");
 const finishBoardEl = document.querySelector("#finish-board");
 const finishClothEl = document.querySelector("#finish-cloth");
 const finishRockEl = document.querySelector("#finish-rock");
-const finishRockLivelyEl = document.querySelector("#finish-rock-lively");
 const finishCupEl = document.querySelector("#finish-cup");
-const finishCupLivelyEl = document.querySelector("#finish-cup-lively");
 const finishLeafEl = document.querySelector("#finish-leaf");
 const finishTasteEl = document.querySelector("#finish-taste");
 const finishSmellEl = document.querySelector("#finish-smell");
@@ -689,6 +687,7 @@ function syncStorySpin(forceOff) {
 }
 
 function showStory(index) {
+  if (index === 0) resetFinishSnaps();
   const chapter = chapters[index];
   state.chapter = index;
   state.phase = "story";
@@ -2058,25 +2057,133 @@ function parkChapterModels() {
   } catch (error) {}
 }
 
-function warmFinishTower() {
-  if (warmFinishTower.started) return;
-  warmFinishTower.started = true;
-  finishClothEl.src = CHAPTER_MODELS[0];
-  finishRockEl.src = CHAPTER_MODELS[1];
-  finishRockLivelyEl.src = ROCK_LIVELY;
-  finishCupEl.src = CHAPTER_MODELS[2];
-  finishCupLivelyEl.src = CUP_LIGHT;
-  finishLeafEl.src = CHAPTER_MODELS[3];
+const FINISH_SNAP_KEYS = ["cloth", "rock", "cup", "leaf"];
+const finishSnaps = { cloth: "", rock: "", cup: "", leaf: "" };
+
+function resetFinishSnaps() {
+  finishSnaps.cloth = "";
+  finishSnaps.rock = "";
+  finishSnaps.cup = "";
+  finishSnaps.leaf = "";
 }
 
-let finishBoardBound = false;
+function waitFrames(count) {
+  return new Promise((resolve) => {
+    const tick = () => {
+      if (count <= 1) {
+        resolve();
+        return;
+      }
+      count -= 1;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
 
-function ensureFinishBoard() {
-  if (finishBoardBound) return;
-  finishBoardBound = true;
-  warmFinishTower();
-  if (state.finishSaved) hydrateFinishTower(finishBoardEl, state.finishSaved);
-  else bindLiveFinish();
+function chapterToneBg(index) {
+  const chapter = chapters[index];
+  return (chapter && CHAPTER_CANVAS[chapter.tone]) || "#000000";
+}
+
+function paintSnapCanvas(source, bg) {
+  const width = source.width || 700;
+  const height = source.height || 640;
+  if (!width || !height) return "";
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return "";
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(source, 0, 0, width, height);
+  try {
+    return canvas.toDataURL("image/jpeg", 0.9);
+  } catch (error) {
+    return "";
+  }
+}
+
+function blobToImage(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("snap"));
+    };
+    img.src = url;
+  });
+}
+
+async function snapshotViewer(viewer, bg) {
+  if (!viewer) return "";
+  try {
+    if (typeof viewer.toBlob === "function") {
+      const blob = await viewer.toBlob({ mimeType: "image/png" });
+      if (blob) {
+        if (typeof createImageBitmap === "function") {
+          try {
+            const bitmap = await createImageBitmap(blob);
+            const url = paintSnapCanvas(bitmap, bg);
+            if (typeof bitmap.close === "function") bitmap.close();
+            if (url) return url;
+          } catch (error) {}
+        }
+        const image = await blobToImage(blob);
+        const url = paintSnapCanvas(image, bg);
+        if (url) return url;
+      }
+    }
+  } catch (error) {}
+  try {
+    const canvas = viewer.shadowRoot && viewer.shadowRoot.querySelector("canvas");
+    if (canvas) return paintSnapCanvas(canvas, bg);
+  } catch (error) {}
+  return "";
+}
+
+async function snapshotChapterObject() {
+  const key = FINISH_SNAP_KEYS[state.chapter];
+  if (!key || !modelEl || modelEl.hidden || !modelEl.loaded) return;
+  const scene = viewerScene(modelEl);
+  if (scene && typeof scene.queueRender === "function") scene.queueRender();
+  await waitFrames(2);
+  const capture = snapshotViewer(modelEl, chapterToneBg(state.chapter));
+  capture.then((url) => {
+    if (url) finishSnaps[key] = url;
+  });
+  const url = await Promise.race([
+    capture,
+    new Promise((resolve) => window.setTimeout(() => resolve(""), 1800)),
+  ]);
+  if (url) finishSnaps[key] = url;
+}
+
+function setFinishImg(el, src) {
+  if (!el) return;
+  el.src = src || "";
+  el.hidden = !src;
+}
+
+function fillFinishBoard(saved) {
+  const live = !state.finishFromArchive;
+  setFinishImg(finishClothEl, (saved && saved.snapCloth) || (live ? finishSnaps.cloth : ""));
+  setFinishImg(finishRockEl, (saved && saved.snapRock) || (live ? finishSnaps.rock : ""));
+  setFinishImg(finishCupEl, (saved && saved.snapCup) || (live ? finishSnaps.cup : ""));
+  setFinishImg(finishLeafEl, (saved && saved.snapLeaf) || (live ? finishSnaps.leaf : ""));
+  if (finishTasteEl) {
+    finishTasteEl.src = (saved && saved.tasteSrc) || (live ? tastePickSrc(picks.taste) : "") || "";
+  }
+  if (finishSmellEl) {
+    const smell = (saved && saved.smellSrc) || (live ? smellPickSrc(picks.smell) : "");
+    if (smell) setFinishSmell(smell);
+  }
 }
 
 function guardFinishClicks() {
@@ -2189,19 +2296,6 @@ function restartFinishReveal() {
   incoming.classList.add("is-in");
 }
 
-function bindLiveFinish() {
-  bindFinishViewer(finishClothEl, CHAPTER_MODELS[0], () => applyClothFrame(finishClothEl, picks.cloth));
-  bindFinishViewer(finishRockEl, CHAPTER_MODELS[1], () => setFinishMix(finishRockEl, finishRockLivelyEl, picks.rock));
-  bindFinishViewer(finishRockLivelyEl, ROCK_LIVELY, () => setFinishMix(finishRockEl, finishRockLivelyEl, picks.rock));
-  bindFinishViewer(finishCupEl, CHAPTER_MODELS[2], () => setFinishMix(finishCupEl, finishCupLivelyEl, picks.cup));
-  bindFinishViewer(finishCupLivelyEl, CUP_LIGHT, () => setFinishMix(finishCupEl, finishCupLivelyEl, picks.cup));
-  bindFinishViewer(finishLeafEl, CHAPTER_MODELS[3], applyFinishLeaf);
-  setFinishMix(finishRockEl, finishRockLivelyEl, picks.rock);
-  setFinishMix(finishCupEl, finishCupLivelyEl, picks.cup);
-  if (finishTasteEl) finishTasteEl.src = tastePickSrc(picks.taste);
-  setFinishSmell(smellPickSrc(picks.smell));
-}
-
 function showFinish(item) {
   closeMemo();
   syncStorySpin(true);
@@ -2211,8 +2305,6 @@ function showFinish(item) {
     parkChapterModels();
   } catch (error) {}
   syncFinishDate();
-  finishBoardBound = false;
-  warmFinishTower.started = false;
   state.finishFromArchive = Boolean(item);
   state.finishView = "tower";
   state.finishSaved = item && item.saved ? item.saved : null;
@@ -2223,6 +2315,7 @@ function showFinish(item) {
     state.finishMatch = match;
     if (finishTowerEl) finishTowerEl.src = match.src;
   }
+  fillFinishBoard(state.finishSaved);
   syncFinishView();
   restartFinishReveal();
   screens.finish.dataset.from = state.finishFromArchive ? "archive" : "";
@@ -2657,8 +2750,9 @@ continueEl.addEventListener("click", async () => {
   }
   if (!state.sliderTouched) return;
   rememberPick();
+  modelLeaving = true;
+  if (state.chapter <= SIGHT_CHAPTER) await snapshotChapterObject();
   if (state.chapter <= TASTE_CHAPTER) {
-    modelLeaving = true;
     const nextIndex = state.chapter + 1;
     await dropModelOut();
     await showStory(nextIndex);
@@ -2666,8 +2760,9 @@ continueEl.addEventListener("click", async () => {
     return;
   }
   if (state.chapter === SMELL_CHAPTER) {
-    modelLeaving = true;
     showFinish();
+    modelLeaving = false;
+  } else {
     modelLeaving = false;
   }
 });
@@ -2691,28 +2786,11 @@ function captureFinishState() {
     value: sight.value,
     tasteSrc: tastePickSrc(picks.taste),
     smellSrc: smellPickSrc(picks.smell),
+    snapCloth: finishSnaps.cloth,
+    snapRock: finishSnaps.rock,
+    snapCup: finishSnaps.cup,
+    snapLeaf: finishSnaps.leaf,
   };
-}
-
-function hydrateFinishTower(board, saved) {
-  const cloth = board.querySelector(".finish-cloth");
-  const rock = board.querySelector(".finish-rock");
-  const rockLively = board.querySelector(".finish-rock-lively");
-  const cup = board.querySelector(".finish-cup");
-  const cupLively = board.querySelector(".finish-cup-lively");
-  const leaf = board.querySelector(".finish-leaf");
-  const taste = board.querySelector(".finish-taste");
-  const smell = board.querySelector(".finish-smell");
-  bindFinishViewer(cloth, CHAPTER_MODELS[0], () => applyClothFrame(cloth, saved.cloth));
-  bindFinishViewer(rock, CHAPTER_MODELS[1], () => setFinishMix(rock, rockLively, saved.rock));
-  bindFinishViewer(rockLively, ROCK_LIVELY, () => setFinishMix(rock, rockLively, saved.rock));
-  bindFinishViewer(cup, CHAPTER_MODELS[2], () => setFinishMix(cup, cupLively, saved.cup));
-  bindFinishViewer(cupLively, CUP_LIGHT, () => setFinishMix(cup, cupLively, saved.cup));
-  bindFinishViewer(leaf, CHAPTER_MODELS[3], (viewer) => applyFinishLeaf(viewer, saved));
-  setFinishMix(rock, rockLively, saved.rock);
-  setFinishMix(cup, cupLively, saved.cup);
-  if (taste && saved.tasteSrc) taste.src = saved.tasteSrc;
-  if (smell && saved.smellSrc) smell.src = saved.smellSrc;
 }
 
 let library = [];
@@ -2812,7 +2890,7 @@ if (finishSwapEl) {
   finishSwapEl.addEventListener("click", () => {
     if (state.memoOpen) return;
     const next = state.finishView === "board" ? "tower" : "board";
-    if (next === "board") ensureFinishBoard();
+    if (next === "board") fillFinishBoard(state.finishSaved);
     state.finishView = next;
     syncFinishView();
     restartFinishReveal();
