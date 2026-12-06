@@ -294,7 +294,7 @@ function fitFrame() {
   viewportEl.style.height = "100%";
   viewportEl.style.minHeight = "100lvh";
   viewportEl.style.transform = "none";
-  const scale = Math.min(box.width / FRAME_WIDTH, box.height / FRAME_HEIGHT) || 1;
+  const scale = Math.max(box.width / FRAME_WIDTH, box.height / FRAME_HEIGHT) || 1;
   const stageW = FRAME_WIDTH * scale;
   const stageH = FRAME_HEIGHT * scale;
   const visibleBottom = box.top + box.height;
@@ -305,9 +305,7 @@ function fitFrame() {
   const coverH = coverMaxH;
   const pinBottom = state.screen === "home" || state.screen === "archive";
   const stageLeft = box.left + (box.width - stageW) / 2;
-  const stageTop = pinBottom
-    ? Math.max(0, visibleBottom - stageH)
-    : box.top + (box.height - stageH) / 2;
+  const stageTop = pinBottom ? visibleBottom - stageH : box.top + (box.height - stageH) / 2;
   stage.style.width = `${stageW}px`;
   stage.style.height = `${stageH}px`;
   stage.style.left = `${stageLeft}px`;
