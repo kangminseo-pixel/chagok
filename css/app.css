@@ -727,7 +727,7 @@ body {
   left: 50%;
   z-index: 1;
   width: 700px;
-  height: 580px;
+  height: 640px;
   background: transparent;
   transform: translateX(-50%);
   pointer-events: auto;
@@ -1394,7 +1394,7 @@ body {
 
 .screen-finish {
   overflow: hidden;
-  background: #989696;
+  background: #b0aeae;
 }
 
 .finish-tower {

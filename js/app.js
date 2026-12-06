@@ -33,6 +33,7 @@ const HOME_SCRUB_SLOP = 36;
 const CANVAS_IDLE = "#a2a0a0";
 const CANVAS_CUT = "#a09d9d";
 const CANVAS_ARCHIVE = "#989696";
+const CANVAS_FINISH = "#b0aeae";
 const TASTE_CANVAS = "#a58962";
 const SMELL_CANVAS = "#e8ebe4";
 const CHAPTER_CANVAS = {
@@ -420,7 +421,7 @@ function setCanvas(color) {
 }
 
 function screenCanvas(name) {
-  if (name === "finish") return CANVAS_ARCHIVE;
+  if (name === "finish") return CANVAS_FINISH;
   if (name === "archive" || name === "intro-1-2" || name === "intro-3-2") return CANVAS_ARCHIVE;
   if (name === "chapter") {
     const tone = chapters[state.chapter] && chapters[state.chapter].tone;
@@ -719,6 +720,8 @@ function showStory(index) {
   }
   syncStorySpin(true);
   return motion.then(() => {
+    resetTurntable(modelEl);
+    frameChapterCamera(index);
     syncStorySpin();
   });
 }
@@ -1641,6 +1644,7 @@ function resetTurntable(viewer) {
   if (!scene) return;
   if ("turntableRotation" in scene) scene.turntableRotation = 0;
   if ("yaw" in scene) scene.yaw = 0;
+  if (scene.rotation) scene.rotation.y = 0;
   if (scene.pivot && scene.pivot.rotation) scene.pivot.rotation.y = 0;
   if (typeof scene.jumpToGoal === "function") scene.jumpToGoal();
   if (typeof scene.queueRender === "function") scene.queueRender();
@@ -1669,7 +1673,9 @@ function frameChapterCamera(index) {
     lockSightColorFrame();
     return;
   }
-  modelEl.interpolationDecay = 50;
+  modelEl.interpolationDecay = 1;
+  resetTurntable(modelEl);
+  resetTurntable(livelyEl);
   const orbit = chapterOrbit(index);
   const closest = chapterClosest(index);
   setZoomLimits(modelEl, closest, farthestRadius(orbit));
@@ -1679,6 +1685,10 @@ function frameChapterCamera(index) {
   setOrbit(modelEl, orbit, true);
   syncRockCamera(true);
   refreshClothShadow();
+  requestAnimationFrame(() => {
+    if (state.chapter !== index) return;
+    modelEl.interpolationDecay = 50;
+  });
 }
 
 function setZoomLimits(viewer, closest, farthest) {
