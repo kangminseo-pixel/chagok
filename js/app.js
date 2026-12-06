@@ -1,6 +1,7 @@
 const FRAME_WIDTH = 834;
 const FRAME_HEIGHT = 1194;
 const SLIDER_START = 50;
+const MIX_START = 0;
 const CLOTH_ORBIT = "400deg 76deg 3.1m";
 const ROCK_ORBIT = "400deg 76deg 3.1m";
 const CUP_ORBIT = "400deg 76deg 2.8m";
@@ -9,8 +10,12 @@ const ROCK_MIN_RADIUS = 2.8;
 const CUP_MIN_RADIUS = 2.5;
 const SIGHT_ORBIT = "400deg 90deg 3.05m";
 const SIGHT_MIN_RADIUS = 2.5;
+const SIGHT_COLOR_ORBIT = "410deg 90deg 3.05m";
+const SIGHT_COLOR_TARGET = "-0.09m 1.55m 0.02m";
+const SIGHT_COLOR_MIN_RADIUS = 2.4;
 const TASTE_ORBIT = "400deg 76deg 3.1m";
 const TASTE_MIN_RADIUS = 2.5;
+const LOOP_REPEAT = 2201;
 const CLOTH_LAST_FRAME = 48;
 const CLOTH_FPS = 24;
 const CHAPTER_MODELS = ["asset/glb/01.glb?v=2", "asset/glb/02_2.glb", "asset/glb/03.glb", "asset/glb/04.glb", "asset/glb/05_5.glb"];
@@ -19,6 +24,8 @@ const CUP_LIGHT = "asset/glb/03_2.glb";
 const SIGHT_CHAPTER = 3;
 const TASTE_CHAPTER = 4;
 const SMELL_CHAPTER = 5;
+const DEBUG_SKIP = "qwer";
+const DEBUG_JUMP = "smell";
 const HOME_CUT_RATE = 2;
 const HOME_DRAG_RANGE = 580;
 const HOME_DRAG_FINISH = 0.96;
@@ -26,8 +33,8 @@ const HOME_SCRUB_SLOP = 36;
 const CANVAS_IDLE = "#a2a0a0";
 const CANVAS_CUT = "#a09d9d";
 const CANVAS_ARCHIVE = "#989696";
-const TASTE_CANVAS = "#b19062";
-const SMELL_CANVAS = "#e8ebe3";
+const TASTE_CANVAS = "#a58962";
+const SMELL_CANVAS = "#e8ebe4";
 const CHAPTER_CANVAS = {
   mist: "#e3e3e3",
   ink: "#22222a",
@@ -126,6 +133,7 @@ const screens = {
 };
 
 const titleEl = document.querySelector("#chapter-title");
+const indexEl = document.querySelector("#chapter-index");
 const bodyEl = document.querySelector("#chapter-body");
 const sliderEl = document.querySelector("#chapter-slider");
 const leftEl = document.querySelector("#slider-left");
@@ -143,7 +151,7 @@ const finishMemoToggleEl = document.querySelector("#finish-memo-toggle");
 const memoSheetEl = document.querySelector("#memo-sheet");
 const memoSaveEl = document.querySelector("#memo-save");
 const memoTextEl = document.querySelector("#memo-text");
-const finishTowerEl = document.querySelector("#finish-tower");
+const finishBoardEl = document.querySelector("#finish-board");
 const finishClothEl = document.querySelector("#finish-cloth");
 const finishRockEl = document.querySelector("#finish-rock");
 const finishRockLivelyEl = document.querySelector("#finish-rock-lively");
@@ -151,9 +159,18 @@ const finishCupEl = document.querySelector("#finish-cup");
 const finishCupLivelyEl = document.querySelector("#finish-cup-lively");
 const finishLeafEl = document.querySelector("#finish-leaf");
 const finishTasteEl = document.querySelector("#finish-taste");
+const finishSmellEl = document.querySelector("#finish-smell");
 const finishSaveEl = document.querySelector("#finish-save");
-const finishChips = [...document.querySelectorAll(".finish-chip")];
+const finishCloseEl = document.querySelector("#finish-close");
+const finishDateEl = document.querySelector("#finish-date");
+const finishTowerEl = document.querySelector("#finish-tower");
+const finishSwapEl = document.querySelector("#finish-swap");
+const archiveGridEl = document.querySelector("#archive-grid");
 const orbitHintEl = document.querySelector("#orbit-hint");
+const teaPicksEl = document.querySelector("#tea-picks");
+const startTeaEl = document.querySelector("#start-tea");
+const startBlockHintEl = document.querySelector("#start-block-hint");
+const startTeaCatchEl = document.querySelector("#start-tea-catch");
 
 const state = {
   screen: "home",
@@ -162,13 +179,16 @@ const state = {
   sliderTouched: false,
   colorPicked: false,
   memoOpen: false,
-  mood: "",
   homeCutting: false,
   homeScrubbing: false,
   homeRewinding: false,
   homeScrubbed: false,
   homeIgnoreClick: 0,
   orbitHintDismissed: false,
+  finishFromArchive: false,
+  guideComplete: false,
+  finishView: "tower",
+  finishMatch: null,
 };
 
 const homeLoopEl = screens.home.querySelector(".home-loop");
@@ -178,12 +198,60 @@ const homeObjectEl = screens.home.querySelector(".home-object");
 const sight = { hue: 40, sat: 0.62, value: 0.8, pickValue: 1 };
 const picks = {
   cloth: SLIDER_START,
-  rock: SLIDER_START,
-  cup: SLIDER_START,
+  rock: MIX_START,
+  cup: MIX_START,
   taste: SLIDER_START,
   smell: SLIDER_START,
   brightness: 23,
 };
+
+const LEAF_KEYS = ["deep", "light", "red", "yellow"];
+const LEAF_HUES = { red: 8, yellow: 48, light: 100, deep: 145 };
+
+function categoryOf(id) {
+  const index = id - 1;
+  const slot = index % 8;
+  return {
+    id,
+    src: `asset/image/category/${id}.png`,
+    rock: index < 16 ? "dark" : "light",
+    cup: index % 16 < 8 ? "gloss" : "matte",
+    drop: slot < 4 ? "big" : "small",
+    leaf: LEAF_KEYS[slot % 4],
+  };
+}
+
+const CATEGORY = Array.from({ length: 32 }, (_, index) => categoryOf(index + 1));
+
+function hueDistance(a, b) {
+  const delta = Math.abs(a - b) % 360;
+  return Math.min(delta, 360 - delta);
+}
+
+function nearestLeaf(hue) {
+  let best = "yellow";
+  let dist = Infinity;
+  Object.entries(LEAF_HUES).forEach(([key, value]) => {
+    const d = hueDistance(hue, value);
+    if (d < dist) {
+      dist = d;
+      best = key;
+    }
+  });
+  return best;
+}
+
+function matchedCategory() {
+  const rock = picks.rock < 50 ? "dark" : "light";
+  const cup = picks.cup < 50 ? "matte" : "gloss";
+  const drop = picks.taste < 50 ? "small" : "big";
+  const leaf = nearestLeaf(sight.hue);
+  return (
+    CATEGORY.find(
+      (item) => item.rock === rock && item.cup === cup && item.drop === drop && item.leaf === leaf
+    ) || CATEGORY[0]
+  );
+}
 
 function visibleBox() {
   const view = window.visualViewport;
@@ -255,7 +323,7 @@ function playVideos(screen) {
         if (!active) video.pause();
         return;
       }
-      if (video.classList.contains("taste-video")) {
+      if (video.classList.contains("smell-video-src")) {
         if (!active) video.pause();
         return;
       }
@@ -363,6 +431,7 @@ function setCanvas(color) {
 }
 
 function screenCanvas(name) {
+  if (name === "finish") return CANVAS_ARCHIVE;
   if (name === "archive" || name === "intro-1-2" || name === "intro-3-2") return CANVAS_ARCHIVE;
   if (name === "chapter") {
     const tone = chapters[state.chapter] && chapters[state.chapter].tone;
@@ -391,6 +460,8 @@ function showScreen(name) {
   state.screen = name;
   playVideos(screens[name]);
   fitFrame();
+  if (name === "home") requestAnimationFrame(armDebugCatch);
+  if (name === "intro-3-2") requestAnimationFrame(resetTeaPicks);
 }
 
 function frameScale() {
@@ -569,31 +640,32 @@ function showIntroTwo() {
 screens["intro-1-2"].addEventListener("pointerup", skipStatus);
 
 function setCopy(lines) {
-  bodyEl.replaceChildren();
-  lines.forEach((line, index) => {
-    bodyEl.append(line);
-    if (index < lines.length - 1) {
-      bodyEl.append(document.createElement("br"));
-    }
-  });
+  bodyEl.textContent = lines.join(" ");
 }
 
 const ORBIT_HINTS = [
-  "다포를 잡고 돌려보세요",
-  "테이블을 잡고 돌려보세요",
-  "다기를 잡고 돌려보세요",
-  "찻잎을 잡고 돌려보세요",
-  "물방울을 잡고 돌려보세요",
+  "다포를 잡고 돌려주세요",
+  "테이블을 잡고 돌려주세요",
+  "다기를 잡고 돌려주세요",
+  "찻잎을 잡고 돌려주세요",
 ];
+
+function chapterSliderStart(index) {
+  if (index === 1 || index === 2) return MIX_START;
+  return SLIDER_START;
+}
 
 function showOrbitHint(index) {
   if (!orbitHintEl) return;
   if (state.orbitHintDismissed) return;
   if (state.screen !== "chapter" || state.chapter !== index) return;
+  if (state.phase === "color") return;
   const copy = ORBIT_HINTS[index];
   if (!copy) return;
   orbitHintEl.textContent = copy;
-  orbitHintEl.classList.add("is-on");
+  orbitHintEl.classList.remove("is-on", "is-blink");
+  void orbitHintEl.offsetWidth;
+  orbitHintEl.classList.add("is-on", "is-blink");
 }
 
 function dismissOrbitHint() {
@@ -602,7 +674,27 @@ function dismissOrbitHint() {
 }
 
 function hideOrbitHint() {
-  if (orbitHintEl) orbitHintEl.classList.remove("is-on");
+  if (!orbitHintEl) return;
+  orbitHintEl.classList.remove("is-on", "is-blink");
+}
+
+const STORY_SPIN_SPEED = "-8deg";
+
+function shouldStorySpin() {
+  return (
+    state.screen === "chapter" &&
+    state.phase === "story" &&
+    state.chapter != null &&
+    state.chapter <= SIGHT_CHAPTER
+  );
+}
+
+function syncStorySpin(forceOff) {
+  const on = !forceOff && shouldStorySpin();
+  modelEl.autoRotate = on;
+  modelEl.autoRotateDelay = 0;
+  modelEl.rotationPerSecond = on ? STORY_SPIN_SPEED : "0deg";
+  livelyEl.autoRotate = false;
 }
 
 function showStory(index) {
@@ -613,31 +705,33 @@ function showStory(index) {
   hideOrbitHint();
   state.sliderTouched = false;
   state.colorPicked = false;
+  modelEl.cameraControls = true;
   clearSight();
   screens.chapter.dataset.tone = chapter.tone;
+  screens.chapter.dataset.taste = "";
   titleEl.textContent = chapter.title;
+  if (indexEl) indexEl.textContent = String(index + 1).padStart(2, "0");
   showChapterModel(index);
   setCopy(chapter.story);
   sliderEl.hidden = true;
   continueEl.classList.remove("is-idle", "is-ready");
   continueEl.setAttribute("aria-disabled", "false");
-  if (index <= SMELL_CHAPTER) hideSheetForDrop();
+  if (index < TASTE_CHAPTER) hideSheetForDrop();
   else showSheetAfterDrop();
-  const motion = index <= SMELL_CHAPTER ? dropModelIn() : revealModel();
+  const motion = index < TASTE_CHAPTER ? dropModelIn() : Promise.resolve();
   showScreen("chapter");
-  if (ORBIT_HINTS[index]) {
-    motion.then(() => showOrbitHint(index));
-    window.setTimeout(() => showOrbitHint(index), 900);
-  }
   if (index === 0) prefetchChapterModels();
   if (index === 1) prefetchCupModels();
   if (index === 2) prefetchSightModel();
-  if (index === SIGHT_CHAPTER) warmTasteVideos();
   if (index === TASTE_CHAPTER) {
-    warmSmoke();
+    warmTaste();
     warmFinishTower();
+    warmSmell();
   }
-  return motion;
+  syncStorySpin(true);
+  return motion.then(() => {
+    syncStorySpin();
+  });
 }
 
 function prefetchChapterModels() {
@@ -714,7 +808,11 @@ function showAsk() {
   continueEl.classList.remove("is-ready");
   continueEl.classList.add("is-idle");
   continueEl.setAttribute("aria-disabled", "true");
+  stopTasteLoop();
+  stopSmellLoop();
   syncChapterObject();
+  syncStorySpin();
+  showOrbitHint(state.chapter);
 }
 
 function clearSight() {
@@ -741,11 +839,14 @@ function showColorPick() {
   continueEl.classList.remove("is-ready");
   continueEl.classList.add("is-idle");
   continueEl.setAttribute("aria-disabled", "true");
+  hideOrbitHint();
+  lockSightColorFrame();
 }
 
 function showBrightness() {
   state.phase = "brightness";
   state.sliderTouched = false;
+  state.orbitHintDismissed = false;
   screens.chapter.dataset.sight = "brightness";
   colorPickEl.hidden = true;
   sliderEl.hidden = false;
@@ -756,6 +857,10 @@ function showBrightness() {
   continueEl.classList.remove("is-ready");
   continueEl.classList.add("is-idle");
   continueEl.setAttribute("aria-disabled", "true");
+  syncStorySpin();
+  modelEl.cameraControls = true;
+  frameChapterCamera(SIGHT_CHAPTER);
+  showOrbitHint(SIGHT_CHAPTER);
 }
 
 function hsvToRgb(hue, sat, value) {
@@ -779,6 +884,8 @@ const WHEEL_GAP_END = 350;
 const WHEEL_KEPT = 360 - (WHEEL_GAP_END - WHEEL_GAP_START);
 const WHEEL_RING_INNER = 0.7;
 const WHEEL_RING_VALUE = 0.82;
+const BRIGHT_VALUE_MAX = 0.82;
+const BRIGHT_VALUE_MIN = 0.4;
 const WHEEL_BLEND = 58;
 
 function wheelSeam() {
@@ -908,9 +1015,9 @@ function pickSightColor(event) {
 
 function syncBrightness() {
   const amount = Number(rangeEl.value) / 100;
-  sight.value = 1 - amount * 0.88;
-  const light = hsvToRgb(sight.hue, sight.sat, 0.72);
-  const dark = hsvToRgb(sight.hue, sight.sat, 0.14);
+  sight.value = BRIGHT_VALUE_MAX - amount * (BRIGHT_VALUE_MAX - BRIGHT_VALUE_MIN);
+  const light = hsvToRgb(sight.hue, sight.sat, BRIGHT_VALUE_MAX);
+  const dark = hsvToRgb(sight.hue, sight.sat, BRIGHT_VALUE_MIN);
   rangeEl.style.setProperty("--bright-light", `rgb(${light.join(",")})`);
   rangeEl.style.setProperty("--bright-dark", `rgb(${dark.join(",")})`);
   syncSightColor();
@@ -1064,471 +1171,146 @@ function applySightSurface() {
 }
 
 const tasteStageEl = document.querySelector("#taste-stage");
+const tasteDropEl = document.querySelector("#taste-drop");
 const tasteFrameEl = document.querySelector("#taste-frame");
-const tasteCtx =
-  tasteFrameEl.getContext("2d", { alpha: false, colorSpace: "srgb" }) ||
-  tasteFrameEl.getContext("2d", { alpha: false });
-const tasteVideos = {
-  light: tasteStageEl.querySelector('[data-band="light"]'),
-  medium: tasteStageEl.querySelector('[data-band="medium"]'),
-  heavy: tasteStageEl.querySelector('[data-band="heavy"]'),
-};
-const taste = {
-  shown: "medium",
-  desired: "medium",
-  holding: false,
-  token: 0,
-  dir: 1,
-  ping: 0,
-  pingAt: 0,
-};
+const TASTE_FRAMES = 101;
+const tasteImages = [];
 
-if (tasteCtx) {
-  tasteCtx.fillStyle = TASTE_CANVAS;
-  tasteCtx.fillRect(0, 0, tasteFrameEl.width, tasteFrameEl.height);
+function tasteFrameSrc(index) {
+  return `asset/video/taste/${String(index).padStart(3, "0")}.jpg?v=fab`;
 }
 
-Object.values(tasteVideos).forEach((video) => {
-  video.muted = true;
-  video.loop = false;
-  video.playsInline = true;
-  video.preload = "auto";
-  video.setAttribute("playsinline", "");
-  video.setAttribute("webkit-playsinline", "");
-  video.addEventListener("seeked", () => {
-    if (video === tasteVideos[taste.shown]) blitTaste();
-  });
-});
-
-function tasteBand(value) {
-  const amount = Number(value);
-  if (amount <= 33) return "light";
-  if (amount <= 66) return "medium";
-  return "heavy";
+function tastePickIndex(value) {
+  const ratio = Math.min(Math.max(Number(value) / 100, 0), 1);
+  return Math.round(ratio * (TASTE_FRAMES - 1));
 }
 
-function tasteProgress(video) {
-  const duration = video.duration;
-  if (!duration || !Number.isFinite(duration)) return 0;
-  return video.currentTime / duration;
+function tasteCutSrc(index) {
+  return `asset/video/taste-cut/${String(index).padStart(3, "0")}.png?v=nuki`;
 }
 
-function seekTasteRatio(video, ratio) {
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      video.removeEventListener("seeked", onSeeked);
-      resolve();
-    };
-    const onSeeked = () => finish();
-    const apply = () => {
-      const duration = video.duration;
-      if (!duration || !Number.isFinite(duration)) {
-        finish();
-        return;
-      }
-      let time = Math.min(Math.max(ratio, 0), 1) * duration;
-      if (time >= duration) time = 0;
-      if (Math.abs(video.currentTime - time) < 0.04) {
-        finish();
-        return;
-      }
-      video.addEventListener("seeked", onSeeked);
-      try {
-        video.currentTime = time;
-      } catch (error) {
-        finish();
-      }
-    };
-    if (video.readyState >= 1 && Number.isFinite(video.duration)) apply();
-    else video.addEventListener("loadedmetadata", apply, { once: true });
-    window.setTimeout(finish, 700);
-  });
+function tastePickSrc(value) {
+  return tasteCutSrc(tastePickIndex(value));
 }
 
-function blitTaste() {
-  const video = tasteVideos[taste.shown];
-  if (!tasteCtx || !video || video.readyState < 2) return;
-  try {
-    tasteCtx.drawImage(video, 0, 0, tasteFrameEl.width, tasteFrameEl.height);
-  } catch (error) {}
+const SMELL_CUT_FRAMES = 101;
+
+function smellCutSrc(index) {
+  return `asset/video/smell-cut/${String(index).padStart(3, "0")}.png?v=nuki`;
 }
 
-function paintTasteBand(band) {
-  Object.entries(tasteVideos).forEach(([name, video]) => {
-    const active = name === band;
-    video.classList.toggle("is-active", active);
-    if (!active) video.pause();
-  });
-  blitTaste();
+function smellPickIndex(value) {
+  const ratio = Math.min(Math.max(Number(value) / 100, 0), 1);
+  return Math.round(ratio * (SMELL_CUT_FRAMES - 1));
 }
 
-function stopTastePing() {
-  if (taste.ping) {
-    cancelAnimationFrame(taste.ping);
-    taste.ping = 0;
-  }
+function smellPickSrc(value) {
+  return smellCutSrc(smellPickIndex(value));
 }
 
-function startTastePing() {
-  stopTastePing();
-  taste.pingAt = performance.now();
-  const step = (now) => {
-    if (!taste.holding) {
-      taste.ping = 0;
-      return;
-    }
-    const video = tasteVideos[taste.shown];
-    const duration = video && video.duration;
-    const dt = Math.min(0.05, (now - taste.pingAt) / 1000);
-    taste.pingAt = now;
-    if (!video || !duration || !Number.isFinite(duration)) {
-      taste.ping = requestAnimationFrame(step);
-      return;
-    }
-    if (taste.dir >= 0) {
-      if (video.paused) {
-        const pending = video.play();
-        if (pending && typeof pending.catch === "function") pending.catch(() => {});
-      }
-      if (video.currentTime >= duration - Math.max(1 / 24, dt)) {
-        taste.dir = -1;
-        video.pause();
-        try { video.currentTime = Math.max(0, duration - dt); } catch (error) {}
-      }
-    } else {
-      if (!video.paused) video.pause();
-      const next = video.currentTime - dt;
-      if (next <= 0.02) {
-        taste.dir = 1;
-        try { video.currentTime = 0; } catch (error) {}
-        const pending = video.play();
-        if (pending && typeof pending.catch === "function") pending.catch(() => {});
-      } else {
-        try { video.currentTime = next; } catch (error) {}
-      }
-    }
-    blitTaste();
-    taste.ping = requestAnimationFrame(step);
-  };
-  taste.ping = requestAnimationFrame(step);
+function setFinishSmell(src) {
+  if (finishSmellEl && src) finishSmellEl.src = src;
 }
 
-function playTaste() {
-  const video = tasteVideos[taste.shown];
-  if (!video) return;
-  startTastePing();
+function tasteFrameIndex() {
+  return tastePickIndex(rangeEl.value);
 }
 
-function pauseTaste() {
-  stopTastePing();
-  Object.values(tasteVideos).forEach((video) => video.pause());
-  blitTaste();
-}
-
-function switchTasteBand(band) {
-  taste.desired = band;
-  if (band === taste.shown) {
-    taste.token += 1;
-    if (taste.holding) playTaste();
-    else pauseTaste();
-    return;
-  }
-  const token = ++taste.token;
-  const from = tasteVideos[taste.shown];
-  const to = tasteVideos[band];
-  const ratio = tasteProgress(from);
-  if (taste.holding) {
-    const pending = to.play();
-    if (pending && typeof pending.catch === "function") pending.catch(() => {});
-  }
-  seekTasteRatio(to, ratio).then(() => {
-    if (token !== taste.token || state.chapter !== TASTE_CHAPTER || taste.desired !== band) {
-      if (!taste.holding) to.pause();
-      return;
-    }
-    const reveal = () => {
-      if (token !== taste.token || state.chapter !== TASTE_CHAPTER || taste.desired !== band) return;
-      taste.shown = band;
-      paintTasteBand(band);
-      if (taste.holding) playTaste();
-      else to.pause();
-    };
-    const latest = tasteProgress(from);
-    if (Math.abs(latest - ratio) > 0.015 || Math.abs(tasteProgress(to) - latest) > 0.02) {
-      seekTasteRatio(to, latest).then(reveal);
-      return;
-    }
-    reveal();
-  });
+function showTasteFrame(index) {
+  if (!tasteFrameEl) return;
+  const frame = Math.min(Math.max(index, 0), TASTE_FRAMES - 1);
+  if (tasteFrameEl.dataset.frame === String(frame) && tasteFrameEl.getAttribute("src")) return;
+  tasteFrameEl.dataset.frame = String(frame);
+  const ready = tasteImages[frame];
+  tasteFrameEl.src = ready && ready.complete && ready.naturalWidth ? ready.src : tasteFrameSrc(frame);
 }
 
 function syncTasteVideo() {
-  if (state.chapter !== TASTE_CHAPTER) return;
-  const band = tasteBand(rangeEl.value);
-  if (band === taste.desired && band === taste.shown) return;
-  switchTasteBand(band);
+  if (state.chapter !== TASTE_CHAPTER || !tasteFrameEl) return;
+  if (tasteLoopTimer) return;
+  showTasteFrame(tasteFrameIndex());
 }
 
-function parkTasteStart(video, entry) {
-  const park = () => {
-    if (taste.entry !== entry || video.dataset.engaged === "1") return;
-    if (taste.holding && video === tasteVideos[taste.shown]) return;
-    video.pause();
-    if (video.currentTime > 0.05) return;
-    if (video.readyState >= 2 && video.currentTime < 0.001) {
-      try { video.currentTime = 0.001; } catch (error) {}
+let tasteLoopTimer = 0;
+let tasteLoopFrame = 0;
+const TASTE_LOOP_MS = 71;
+
+function shouldTasteLoop() {
+  return state.screen === "chapter" && state.chapter === TASTE_CHAPTER && state.phase === "story";
+}
+
+function stopTasteLoop() {
+  window.clearInterval(tasteLoopTimer);
+  tasteLoopTimer = 0;
+}
+
+function startTasteLoop() {
+  stopTasteLoop();
+  if (!shouldTasteLoop()) return;
+  tasteLoopFrame = 0;
+  showTasteFrame(tasteLoopFrame);
+  tasteLoopTimer = window.setInterval(() => {
+    if (!shouldTasteLoop()) {
+      stopTasteLoop();
+      return;
     }
-    if (video === tasteVideos[taste.shown]) blitTaste();
-  };
-  if (video.readyState >= 2) park();
-  else video.addEventListener("loadeddata", park, { once: true });
+    tasteLoopFrame = (tasteLoopFrame + 1) % TASTE_FRAMES;
+    showTasteFrame(tasteLoopFrame);
+  }, TASTE_LOOP_MS);
 }
 
-function warmTasteVideos() {
-  Object.values(tasteVideos).forEach((video) => {
-    if (video.dataset.warmed === "1") return;
-    const warm = () => {
-      if (video.dataset.warmed === "1" || state.chapter === TASTE_CHAPTER) return;
-      const pending = video.play();
-      if (!pending || typeof pending.then !== "function") return;
-      pending.then(() => {
-        video.dataset.warmed = "1";
-        if (state.chapter === TASTE_CHAPTER || video.dataset.engaged === "1") {
-          if (!(taste.holding && video === tasteVideos[taste.shown])) video.pause();
-          return;
-        }
-        video.pause();
-        try { video.currentTime = 0; } catch (error) {}
-      }).catch(() => {});
-    };
-    if (video.readyState >= 2) warm();
-    else video.addEventListener("canplay", warm, { once: true });
-  });
+function warmTaste() {
+  if (tasteImages.length === TASTE_FRAMES) return;
+  for (let index = 0; index < TASTE_FRAMES; index += 1) {
+    const image = new Image();
+    image.src = tasteFrameSrc(index);
+    tasteImages[index] = image;
+  }
+}
+
+function clearTasteMotion() {
+  if (!tasteDropEl) return;
+  tasteDropEl.classList.remove("is-above", "is-drop-in", "is-drop-out");
 }
 
 function enterTaste() {
   modelEl.hidden = true;
   livelyEl.hidden = true;
-  taste.holding = false;
-  taste.dir = 1;
-  stopTastePing();
-  taste.token += 1;
-  taste.entry = (taste.entry || 0) + 1;
+  tasteStageEl.hidden = false;
+  tasteStageEl.classList.add("is-on");
+  tasteStageEl.style.opacity = "";
+  clearTasteMotion();
   rangeEl.value = String(SLIDER_START);
-  const band = tasteBand(rangeEl.value);
-  taste.shown = band;
-  taste.desired = band;
-  Object.values(tasteVideos).forEach((video) => {
-    video.dataset.engaged = "";
-    video.pause();
-    parkTasteStart(video, taste.entry);
-  });
-  paintTasteBand(band);
-  const shown = tasteVideos[band];
-  if (shown) {
-    if (shown.readyState >= 2) blitTaste();
-    else shown.addEventListener("loadeddata", blitTaste, { once: true });
-  }
-  warmTasteVideos();
+  warmTaste();
+  if (state.phase === "story") startTasteLoop();
+  else syncTasteVideo();
 }
 
 function leaveTaste() {
-  taste.holding = false;
-  taste.dir = 1;
-  taste.token += 1;
-  pauseTaste();
-  tasteStageEl.classList.remove("is-on", "is-above", "is-drop-in", "is-drop-out");
+  stopTasteLoop();
+  clearTasteMotion();
+  tasteStageEl.classList.remove("is-on");
   tasteStageEl.style.opacity = "";
-}
-
-function showTasteStage() {
-  tasteStageEl.classList.remove("is-above", "is-drop-in", "is-drop-out");
-  tasteStageEl.classList.add("is-on");
-  tasteStageEl.style.opacity = "";
-}
-
-const smokeStageEl = document.querySelector("#smoke-stage");
-const smokeFrameEl = document.querySelector("#smoke-frame");
-const SMOKE_FRAMES = 49;
-const smokeImages = [];
-
-function smokeFrameSrc(index) {
-  return `asset/video/smoke/${String(index).padStart(2, "0")}.jpg?v=floral`;
-}
-
-function smokeFrameIndex() {
-  const ratio = Math.min(Math.max(Number(rangeEl.value) / 100, 0), 1);
-  return Math.round(ratio * (SMOKE_FRAMES - 1));
-}
-
-function syncSmoke() {
-  if (state.chapter !== SMELL_CHAPTER || !smokeFrameEl) return;
-  const index = smokeFrameIndex();
-  if (smokeFrameEl.dataset.frame === String(index)) return;
-  smokeFrameEl.dataset.frame = String(index);
-  const ready = smokeImages[index];
-  smokeFrameEl.src = ready && ready.complete && ready.naturalWidth ? ready.src : smokeFrameSrc(index);
-}
-
-function warmSmoke() {
-  if (smokeImages.length === SMOKE_FRAMES) return;
-  for (let index = 0; index < SMOKE_FRAMES; index += 1) {
-    const image = new Image();
-    image.src = smokeFrameSrc(index);
-    smokeImages[index] = image;
-  }
-}
-
-function enterSmell() {
-  modelEl.hidden = true;
-  livelyEl.hidden = true;
-  rangeEl.value = String(SLIDER_START);
-  syncSmoke();
-  warmSmoke();
-  warmFinishTower();
-}
-
-function leaveSmell() {
-  smokeStageEl.classList.remove("is-on", "is-above", "is-drop-in", "is-drop-out");
-  smokeStageEl.style.opacity = "";
-}
-
-function showSmokeStage() {
-  smokeStageEl.classList.remove("is-above", "is-drop-in", "is-drop-out");
-  smokeStageEl.classList.add("is-on");
-  smokeStageEl.style.opacity = "";
-}
-
-function dropSmokeIn() {
-  const chapter = state.chapter;
-  hideSheetForDrop();
-  smokeStageEl.classList.remove("is-above", "is-drop-in", "is-drop-out");
-  smokeStageEl.style.opacity = "0";
-  syncSmoke();
-  return new Promise((resolve) => {
-    const start = () => {
-      if (state.chapter !== chapter || state.phase !== "story") {
-        if (state.chapter === chapter) showSmokeStage();
-        showSheetAfterDrop();
-        resolve();
-        return;
-      }
-      smokeStageEl.classList.add("is-on", "is-above");
-      smokeStageEl.style.opacity = "1";
-      requestAnimationFrame(() => {
-        smokeStageEl.classList.remove("is-above");
-        smokeStageEl.classList.add("is-drop-in");
-        let settled = false;
-        const finish = () => {
-          if (settled) return;
-          settled = true;
-          smokeStageEl.removeEventListener("animationend", done);
-          window.clearTimeout(timer);
-          smokeStageEl.classList.remove("is-drop-in");
-          smokeStageEl.style.opacity = "";
-          showSheetAfterDrop();
-          resolve();
-        };
-        const done = (event) => {
-          if (event.animationName !== "smoke-drop-in") return;
-          finish();
-        };
-        const timer = window.setTimeout(finish, 1200);
-        smokeStageEl.addEventListener("animationend", done);
-      });
-    };
-    requestAnimationFrame(start);
-  });
-}
-
-function dropSmokeOut() {
-  hideSheetForDrop();
-  smokeStageEl.classList.remove("is-above", "is-drop-in", "is-drop-out");
-  void smokeStageEl.offsetWidth;
-  smokeStageEl.classList.add("is-on", "is-drop-out");
-  smokeStageEl.style.opacity = "";
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      smokeStageEl.removeEventListener("animationend", done);
-      window.clearTimeout(timer);
-      smokeStageEl.classList.remove("is-drop-out", "is-on");
-      smokeStageEl.style.opacity = "";
-      resolve();
-    };
-    const done = (event) => {
-      if (event.animationName !== "smoke-drop-out") return;
-      finish();
-    };
-    const timer = window.setTimeout(finish, 1000);
-    smokeStageEl.addEventListener("animationend", done);
-  });
-}
-
-function dropTasteIn() {
-  const chapter = state.chapter;
-  hideSheetForDrop();
-  tasteStageEl.classList.remove("is-above", "is-drop-in", "is-drop-out");
-  tasteStageEl.style.opacity = "0";
-  return new Promise((resolve) => {
-    const start = () => {
-      if (state.chapter !== chapter || state.phase !== "story") {
-        if (state.chapter === chapter) showTasteStage();
-        showSheetAfterDrop();
-        resolve();
-        return;
-      }
-      tasteStageEl.classList.add("is-on", "is-above");
-      tasteStageEl.style.opacity = "1";
-      requestAnimationFrame(() => {
-        tasteStageEl.classList.remove("is-above");
-        tasteStageEl.classList.add("is-drop-in");
-        let settled = false;
-        const finish = () => {
-          if (settled) return;
-          settled = true;
-          tasteStageEl.removeEventListener("animationend", done);
-          window.clearTimeout(timer);
-          tasteStageEl.classList.remove("is-drop-in");
-          tasteStageEl.style.opacity = "";
-          showSheetAfterDrop();
-          resolve();
-        };
-        const done = (event) => {
-          if (event.animationName !== "taste-drop-in") return;
-          finish();
-        };
-        const timer = window.setTimeout(finish, 1200);
-        tasteStageEl.addEventListener("animationend", done);
-      });
-    };
-    requestAnimationFrame(start);
-  });
+  tasteStageEl.hidden = true;
 }
 
 function dropTasteOut() {
-  taste.holding = false;
-  taste.token += 1;
-  pauseTaste();
+  stopTasteLoop();
   hideSheetForDrop();
-  tasteStageEl.classList.remove("is-above", "is-drop-in", "is-drop-out");
-  void tasteStageEl.offsetWidth;
-  tasteStageEl.classList.add("is-on", "is-drop-out");
-  tasteStageEl.style.opacity = "";
+  clearTasteMotion();
+  if (tasteDropEl) void tasteDropEl.offsetWidth;
+  if (tasteDropEl) tasteDropEl.classList.add("is-drop-out");
   return new Promise((resolve) => {
+    if (!tasteDropEl) {
+      resolve();
+      return;
+    }
     let settled = false;
     const finish = () => {
       if (settled) return;
       settled = true;
-      tasteStageEl.removeEventListener("animationend", done);
+      tasteDropEl.removeEventListener("animationend", done);
       window.clearTimeout(timer);
-      tasteStageEl.classList.remove("is-drop-out", "is-on");
-      tasteStageEl.style.opacity = "";
       resolve();
     };
     const done = (event) => {
@@ -1536,25 +1318,271 @@ function dropTasteOut() {
       finish();
     };
     const timer = window.setTimeout(finish, 1000);
-    tasteStageEl.addEventListener("animationend", done);
+    tasteDropEl.addEventListener("animationend", done);
   });
 }
 
-function holdTaste(event) {
-  if (state.chapter !== TASTE_CHAPTER || !tasteStageEl.classList.contains("is-on")) return;
-  if (tasteStageEl.classList.contains("is-drop-in") || tasteStageEl.classList.contains("is-drop-out") || tasteStageEl.classList.contains("is-above")) return;
-  if (event.pointerType === "mouse" && event.button !== 0) return;
-  dismissOrbitHint();
-  taste.holding = true;
-  const video = tasteVideos[taste.shown];
-  if (video) video.dataset.engaged = "1";
-  playTaste();
+const smokeStageEl = document.querySelector("#smoke-stage");
+const smellVideoEl = document.querySelector("#smell-video");
+const smellCanvasEl = document.querySelector("#smell-canvas");
+const SMELL_SRC = "asset/video/aaa.mp4?v=1";
+const SMELL_LOOP_END = 2;
+const SMELL_LOOP_FPS = 30;
+let smellPaintFrame = 0;
+let smellCtx = null;
+let smellFrames = [];
+let smellFrameIndex = 0;
+let smellFrameDir = 1;
+let smellLastTick = 0;
+let smellLastCapture = -1;
+let smellCapturing = false;
+
+function shouldSmellLoop() {
+  return state.chapter === SMELL_CHAPTER && state.phase === "story";
 }
 
-function releaseTaste() {
-  if (!taste.holding && Object.values(tasteVideos).every((video) => video.paused)) return;
-  taste.holding = false;
-  pauseTaste();
+function smellLoopEnd() {
+  const duration = smellVideoEl && smellVideoEl.duration;
+  if (!duration || !Number.isFinite(duration) || duration <= 0) return SMELL_LOOP_END;
+  return Math.min(SMELL_LOOP_END, Math.max(duration - 0.04, 0));
+}
+
+function smellTimeForValue(value) {
+  const duration = smellVideoEl && smellVideoEl.duration;
+  if (!duration || !Number.isFinite(duration) || duration <= 0) return 0;
+  const ratio = Math.min(Math.max(Number(value) / 100, 0), 1);
+  return ratio * Math.max(duration - 0.04, 0);
+}
+
+let smellSeekToken = 0;
+
+function smellSourceCrop() {
+  const width = smellVideoEl.videoWidth || 834;
+  const height = smellVideoEl.videoHeight || 1194;
+  const side = Math.min(width, height);
+  return {
+    sx: Math.round((width - side) / 2),
+    sy: Math.round((height - side) / 2),
+    side,
+  };
+}
+
+function ensureSmellCtx() {
+  if (smellCtx) return smellCtx;
+  if (!smellCanvasEl) return null;
+  smellCtx = smellCanvasEl.getContext("2d", { alpha: false }) || smellCanvasEl.getContext("2d");
+  return smellCtx;
+}
+
+function paintSmellFrame() {
+  if (!smellCanvasEl || !smellVideoEl || smellVideoEl.readyState < 2) return;
+  const ctx = ensureSmellCtx();
+  if (!ctx) return;
+  const { sx, sy, side } = smellSourceCrop();
+  ctx.drawImage(smellVideoEl, sx, sy, side, side, 0, 0, 834, 834);
+}
+
+function drawSmellBuffer() {
+  const frame = smellFrames[smellFrameIndex];
+  const ctx = ensureSmellCtx();
+  if (!ctx || !frame) return;
+  ctx.putImageData(frame, 0, 0);
+}
+
+function captureSmellFrame() {
+  if (!smellVideoEl || smellVideoEl.readyState < 2) return false;
+  const ctx = ensureSmellCtx();
+  if (!ctx) return false;
+  const { sx, sy, side } = smellSourceCrop();
+  ctx.drawImage(smellVideoEl, sx, sy, side, side, 0, 0, 834, 834);
+  smellFrames.push(ctx.getImageData(0, 0, 834, 834));
+  return true;
+}
+
+function trimSmellFrames() {
+  if (smellFrames.length < 10) return;
+  smellFrames = smellFrames.slice(3, -1);
+}
+
+function stopSmellPaint() {
+  if (smellPaintFrame) cancelAnimationFrame(smellPaintFrame);
+  smellPaintFrame = 0;
+  smellCapturing = false;
+}
+
+function smellFrameMs() {
+  return (smellLoopEnd() * 1000) / Math.max(smellFrames.length - 1, 1);
+}
+
+function stepSmellBuffer() {
+  const last = smellFrames.length - 1;
+  smellFrameIndex += smellFrameDir;
+  if (smellFrameIndex >= last) {
+    smellFrameIndex = last;
+    smellFrameDir = -1;
+  } else if (smellFrameIndex <= 0) {
+    smellFrameIndex = 0;
+    smellFrameDir = 1;
+  }
+}
+
+function tickSmellBuffer(now) {
+  if (!shouldSmellLoop()) {
+    smellPaintFrame = 0;
+    return;
+  }
+  if (!smellLastTick) smellLastTick = now;
+  const step = smellFrameMs();
+  if (now - smellLastTick >= step) {
+    smellLastTick = now;
+    stepSmellBuffer();
+    drawSmellBuffer();
+  }
+  smellPaintFrame = requestAnimationFrame(tickSmellBuffer);
+}
+
+function startSmellBufferLoop(fromEnd) {
+  if (!shouldSmellLoop() || smellFrames.length < 2) return;
+  stopSmellPaint();
+  if (smellVideoEl) smellVideoEl.pause();
+  smellFrameIndex = fromEnd ? smellFrames.length - 1 : 0;
+  smellFrameDir = fromEnd ? -1 : 1;
+  smellLastTick = 0;
+  drawSmellBuffer();
+  smellPaintFrame = requestAnimationFrame(tickSmellBuffer);
+}
+
+function watchSmellCapture(token) {
+  if (token !== smellSeekToken || !shouldSmellLoop() || !smellCapturing) return;
+  const time = smellVideoEl.currentTime;
+  const end = smellLoopEnd();
+  if (time >= 0.12 && (time - smellLastCapture >= 1 / SMELL_LOOP_FPS - 0.004 || smellLastCapture < 0)) {
+    smellLastCapture = time;
+    captureSmellFrame();
+  }
+  paintSmellFrame();
+  if (time >= end) {
+    smellVideoEl.pause();
+    smellCapturing = false;
+    trimSmellFrames();
+    startSmellBufferLoop(true);
+    return;
+  }
+  if (typeof smellVideoEl.requestVideoFrameCallback === "function") {
+    smellVideoEl.requestVideoFrameCallback(() => watchSmellCapture(token));
+    return;
+  }
+  smellPaintFrame = requestAnimationFrame(() => watchSmellCapture(token));
+}
+
+function stopSmellLoop() {
+  smellSeekToken += 1;
+  stopSmellPaint();
+  smellLastTick = 0;
+  if (!smellVideoEl) return;
+  smellVideoEl.loop = false;
+  smellVideoEl.autoplay = false;
+  smellVideoEl.pause();
+  if (state.chapter === SMELL_CHAPTER) {
+    if (smellFrames.length) drawSmellBuffer();
+    else paintSmellFrame();
+  }
+}
+
+function startSmellLoop() {
+  if (!smellVideoEl || !shouldSmellLoop()) return;
+  const token = ++smellSeekToken;
+  smellVideoEl.loop = false;
+  smellVideoEl.autoplay = false;
+  if (smellFrames.length >= 2) {
+    startSmellBufferLoop(false);
+    return;
+  }
+  const begin = () => {
+    if (token !== smellSeekToken || !shouldSmellLoop()) return;
+    smellFrames = [];
+    smellLastCapture = -1;
+    smellCapturing = true;
+    smellVideoEl.pause();
+    const play = () => {
+      if (token !== smellSeekToken || !shouldSmellLoop()) return;
+      smellVideoEl.play().then(() => watchSmellCapture(token)).catch(() => {
+        smellCapturing = false;
+        paintSmellFrame();
+      });
+    };
+    if (Math.abs(smellVideoEl.currentTime) > 0.02) {
+      smellVideoEl.addEventListener("seeked", play, { once: true });
+      smellVideoEl.currentTime = 0;
+      return;
+    }
+    play();
+  };
+  if (smellVideoEl.readyState >= 1) begin();
+  else smellVideoEl.addEventListener("loadedmetadata", begin, { once: true });
+}
+
+function syncSmellVideo() {
+  if (state.chapter !== SMELL_CHAPTER || !smellVideoEl) return;
+  if (shouldSmellLoop()) return;
+  const token = ++smellSeekToken;
+  stopSmellPaint();
+  smellVideoEl.loop = false;
+  smellVideoEl.pause();
+  const time = smellTimeForValue(rangeEl.value);
+  if (!Number.isFinite(time)) return;
+  const settle = () => {
+    if (token !== smellSeekToken) return;
+    paintSmellFrame();
+  };
+  if (Math.abs(smellVideoEl.currentTime - time) < 0.03) {
+    paintSmellFrame();
+    return;
+  }
+  smellVideoEl.currentTime = time;
+  smellVideoEl.addEventListener("seeked", settle, { once: true });
+}
+
+function warmSmell() {
+  if (!smellVideoEl) return;
+  if (!smellVideoEl.getAttribute("src")) smellVideoEl.src = SMELL_SRC;
+  smellVideoEl.preload = "auto";
+  if (smellVideoEl.readyState >= 1) return;
+  try {
+    smellVideoEl.load();
+  } catch (error) {}
+}
+
+function enterSmell() {
+  modelEl.hidden = true;
+  livelyEl.hidden = true;
+  smokeStageEl.hidden = false;
+  smokeStageEl.classList.remove("is-above", "is-drop-in", "is-drop-out");
+  smokeStageEl.classList.add("is-on");
+  smokeStageEl.style.height = "";
+  smokeStageEl.style.opacity = "";
+  rangeEl.value = String(SLIDER_START);
+  warmSmell();
+  if (state.phase === "story") startSmellLoop();
+  else syncSmellVideo();
+}
+
+function leaveSmell() {
+  stopSmellLoop();
+  if (!smokeStageEl) return;
+  smokeStageEl.classList.remove("is-on", "is-above", "is-drop-in", "is-drop-out");
+  smokeStageEl.style.opacity = "";
+  smokeStageEl.hidden = true;
+}
+
+if (smellVideoEl) {
+  smellVideoEl.addEventListener("loadedmetadata", () => {
+    if (state.chapter === SMELL_CHAPTER && !shouldSmellLoop()) syncSmellVideo();
+  });
+  smellVideoEl.addEventListener("seeked", () => {
+    if (state.chapter !== SMELL_CHAPTER || shouldSmellLoop()) return;
+    paintSmellFrame();
+  });
 }
 
 function showChapterModel(index) {
@@ -1584,7 +1612,7 @@ function showChapterModel(index) {
     frameChapterCamera(index);
     applySightSurface();
   }
-  if (index <= 2) rangeEl.value = String(SLIDER_START);
+  if (index <= 2) rangeEl.value = String(chapterSliderStart(index));
   syncChapterObject();
 }
 
@@ -1596,7 +1624,10 @@ function orbitRadius(orbit) {
 function chapterOrbit(index) {
   if (index === 0) return CLOTH_ORBIT;
   if (index === 2) return CUP_ORBIT;
-  if (index === 3) return SIGHT_ORBIT;
+  if (index === 3) {
+    if (state.phase === "color") return SIGHT_COLOR_ORBIT;
+    return SIGHT_ORBIT;
+  }
   if (index === TASTE_CHAPTER) return TASTE_ORBIT;
   return ROCK_ORBIT;
 }
@@ -1604,7 +1635,10 @@ function chapterOrbit(index) {
 function chapterClosest(index) {
   if (index === 0) return CLOTH_MIN_RADIUS;
   if (index === 2) return CUP_MIN_RADIUS;
-  if (index === 3) return SIGHT_MIN_RADIUS;
+  if (index === 3) {
+    if (state.phase === "color") return SIGHT_COLOR_MIN_RADIUS;
+    return SIGHT_MIN_RADIUS;
+  }
   if (index === TASTE_CHAPTER) return TASTE_MIN_RADIUS;
   return ROCK_MIN_RADIUS;
 }
@@ -1613,7 +1647,40 @@ function farthestRadius(orbit) {
   return Math.round((orbitRadius(orbit) / 0.7) * 100) / 100;
 }
 
+function resetTurntable(viewer) {
+  const scene = viewerScene(viewer);
+  if (!scene) return;
+  if ("turntableRotation" in scene) scene.turntableRotation = 0;
+  if ("yaw" in scene) scene.yaw = 0;
+  if (scene.pivot && scene.pivot.rotation) scene.pivot.rotation.y = 0;
+  if (typeof scene.jumpToGoal === "function") scene.jumpToGoal();
+  if (typeof scene.queueRender === "function") scene.queueRender();
+}
+
+function lockSightColorFrame() {
+  syncStorySpin(true);
+  modelEl.autoRotate = false;
+  modelEl.rotationPerSecond = "0deg";
+  modelEl.cameraControls = false;
+  modelEl.interpolationDecay = 1;
+  resetTurntable(modelEl);
+  setZoomLimits(modelEl, SIGHT_COLOR_MIN_RADIUS, farthestRadius(SIGHT_COLOR_ORBIT));
+  modelEl.cameraTarget = SIGHT_COLOR_TARGET;
+  setOrbit(modelEl, SIGHT_COLOR_ORBIT, true);
+  requestAnimationFrame(() => {
+    if (state.phase !== "color") return;
+    resetTurntable(modelEl);
+    modelEl.cameraTarget = SIGHT_COLOR_TARGET;
+    setOrbit(modelEl, SIGHT_COLOR_ORBIT, true);
+  });
+}
+
 function frameChapterCamera(index) {
+  if (index === SIGHT_CHAPTER && state.phase === "color") {
+    lockSightColorFrame();
+    return;
+  }
+  modelEl.interpolationDecay = 50;
   const orbit = chapterOrbit(index);
   const closest = chapterClosest(index);
   setZoomLimits(modelEl, closest, farthestRadius(orbit));
@@ -1645,8 +1712,14 @@ function playModelMotion(className) {
 }
 
 function dropModelIn() {
-  if (state.chapter === TASTE_CHAPTER) return dropTasteIn();
-  if (state.chapter === SMELL_CHAPTER) return dropSmokeIn();
+  if (state.chapter === TASTE_CHAPTER) {
+    showSheetAfterDrop();
+    return Promise.resolve();
+  }
+  if (state.chapter === SMELL_CHAPTER) {
+    showSheetAfterDrop();
+    return Promise.resolve();
+  }
   const chapter = state.chapter;
   const file = CHAPTER_MODELS[chapter].split("/").pop();
   hideSheetForDrop();
@@ -1699,7 +1772,10 @@ function dropModelIn() {
 
 function dropModelOut() {
   if (state.chapter === TASTE_CHAPTER) return dropTasteOut();
-  if (state.chapter === SMELL_CHAPTER) return dropSmokeOut();
+  if (state.chapter === SMELL_CHAPTER) {
+    return Promise.resolve();
+  }
+  syncStorySpin(true);
   hideSheetForDrop();
   clearModelMotion();
   void modelEl.offsetWidth;
@@ -1756,6 +1832,7 @@ let clampingCamera = false;
 
 function clampZoom() {
   if (clampingCamera || !modelEl.loaded || state.chapter == null) return;
+  if (state.phase === "color") return;
   const orbit = modelEl.getCameraOrbit();
   const closest = chapterClosest(state.chapter);
   const farthest = farthestRadius(chapterOrbit(state.chapter));
@@ -1786,8 +1863,115 @@ function overlaySrc() {
   return "";
 }
 
+function meshMaterial(viewer) {
+  const scene = viewerScene(viewer);
+  let material = null;
+  const visit = (root) => {
+    if (!root || typeof root.traverse !== "function") return;
+    root.traverse((node) => {
+      if (node.isMesh && node.material) {
+        material = Array.isArray(node.material) ? node.material[0] : node.material;
+      }
+    });
+  };
+  visit(scene);
+  if (!material && scene) visit(scene.model);
+  return material;
+}
+
+function queueViewerRender(viewer) {
+  const scene = viewerScene(viewer);
+  if (scene && typeof scene.queueRender === "function") scene.queueRender();
+}
+
+function copyMixUv(baseMat, otherMat) {
+  const dest = baseMat.userData.mixUv && baseMat.userData.mixUv.value;
+  const baseMap = baseMat.map;
+  const mixMap = otherMat.map;
+  if (!dest || !baseMap || !mixMap || !baseMap.matrix || !mixMap.matrix) return;
+  if (typeof baseMap.updateMatrix === "function") baseMap.updateMatrix();
+  if (typeof mixMap.updateMatrix === "function") mixMap.updateMatrix();
+  dest.copy(mixMap.matrix);
+  const inverse = baseMap.matrix.clone();
+  if (typeof inverse.invert === "function") {
+    inverse.invert();
+    dest.multiply(inverse);
+  }
+}
+
+function installMaterialMix(baseMat, otherMat) {
+  if (!baseMat || !otherMat || !otherMat.map) return false;
+  if (!baseMat.userData.mixAmount) baseMat.userData.mixAmount = { value: 0 };
+  if (!baseMat.userData.mixMap) baseMat.userData.mixMap = { value: otherMat.map };
+  else baseMat.userData.mixMap.value = otherMat.map;
+  if (!baseMat.userData.mixRough) {
+    baseMat.userData.mixRough = { value: otherMat.roughnessMap || otherMat.map };
+  } else {
+    baseMat.userData.mixRough.value = otherMat.roughnessMap || otherMat.map;
+  }
+  if (!baseMat.userData.mixUv) {
+    const matrix = (otherMat.map && otherMat.map.matrix) || (baseMat.map && baseMat.map.matrix);
+    if (!matrix || typeof matrix.clone !== "function") return false;
+    const uv = matrix.clone();
+    if (typeof uv.identity === "function") uv.identity();
+    baseMat.userData.mixUv = { value: uv };
+  }
+  copyMixUv(baseMat, otherMat);
+  if (baseMat.userData.materialMix) return true;
+  baseMat.userData.materialMix = true;
+  const previous = baseMat.onBeforeCompile;
+  baseMat.onBeforeCompile = (shader) => {
+    if (typeof previous === "function") previous(shader);
+    shader.uniforms.uMix = baseMat.userData.mixAmount;
+    shader.uniforms.uMixMap = baseMat.userData.mixMap;
+    shader.uniforms.uMixRough = baseMat.userData.mixRough;
+    shader.uniforms.uMixUv = baseMat.userData.mixUv;
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        uniform float uMix;
+        uniform sampler2D uMixMap;
+        uniform sampler2D uMixRough;
+        uniform mat3 uMixUv;`
+      )
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        vec2 mixUv = (uMixUv * vec3(vMapUv, 1.0)).xy;
+        vec4 mixColor = texture2D(uMixMap, mixUv);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mixColor.rgb, uMix);`
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+        float mixRough = texture2D(uMixRough, mixUv).g;
+        roughnessFactor = mix(roughnessFactor, mixRough, uMix);`
+      );
+  };
+  const previousKey = baseMat.customProgramCacheKey;
+  baseMat.customProgramCacheKey = function materialMixCacheKey() {
+    const base = typeof previousKey === "function" ? previousKey.call(this) : "std";
+    return `${base}-matmix`;
+  };
+  baseMat.needsUpdate = true;
+  return true;
+}
+
+function applyViewerMix(baseViewer, overlayViewer, amount) {
+  if (!baseViewer || !overlayViewer || !baseViewer.loaded || !overlayViewer.loaded) return false;
+  const baseMat = meshMaterial(baseViewer);
+  const otherMat = meshMaterial(overlayViewer);
+  if (!installMaterialMix(baseMat, otherMat)) return false;
+  baseMat.userData.mixAmount.value = Math.min(Math.max(Number(amount) / 100, 0), 1);
+  overlayViewer.style.opacity = "0";
+  overlayViewer.setAttribute("aria-hidden", "true");
+  queueViewerRender(baseViewer);
+  return true;
+}
+
 function syncRockCamera(snap) {
-  if (!overlaySrc() || livelyEl.hidden || !modelEl.loaded) return;
+  if (!overlaySrc() || livelyEl.hidden || !livelyEl.loaded || !modelEl.loaded) return;
   const orbit = modelEl.getCameraOrbit();
   setOrbit(livelyEl, `${orbit.theta}rad ${orbit.phi}rad ${orbit.radius}m`);
 }
@@ -1798,26 +1982,31 @@ function modelFile(viewer) {
 
 function syncRockLook() {
   const src = overlaySrc();
-  const show = Boolean(src) && !modelEl.hidden && modelEl.style.visibility !== "hidden";
-  livelyEl.hidden = !show;
-  if (!show) return;
-  const mix = Number(rangeEl.value) / 100;
+  const mix = Number(rangeEl.value);
+  const canShow =
+    Boolean(src) && !modelEl.hidden && modelEl.style.visibility !== "hidden";
+  if (!canShow) {
+    livelyEl.hidden = true;
+    livelyEl.style.opacity = "0";
+    return;
+  }
+  livelyEl.hidden = false;
+  livelyEl.style.opacity = "0";
   if (modelFile(livelyEl) !== src.split("/").pop()) {
     livelyEl.dataset.pending = "1";
     livelyEl.src = src;
-    livelyEl.style.opacity = "0";
-  } else {
-    if (livelyEl.loaded) livelyEl.dataset.pending = "";
-    livelyEl.style.opacity = livelyEl.loaded ? String(mix) : "0";
+  } else if (livelyEl.loaded) {
+    livelyEl.dataset.pending = "";
   }
-  syncRockCamera(true);
+  const amount = state.phase === "story" ? 0 : mix;
+  applyViewerMix(modelEl, livelyEl, amount);
 }
 
 function syncChapterObject() {
   syncClothFrame();
   syncRockLook();
   syncTasteVideo();
-  syncSmoke();
+  syncSmellVideo();
 }
 
 function applyClothFrame(viewer, amount) {
@@ -1878,8 +2067,8 @@ function bindFinishViewer(viewer, src, onReady) {
   if (modelFile(viewer) === file && viewer.loaded) apply();
 }
 
-function setFinishMix(overlay, amount) {
-  overlay.style.opacity = String(Math.min(Math.max(Number(amount) / 100, 0), 1));
+function setFinishMix(baseViewer, overlayViewer, amount) {
+  applyViewerMix(baseViewer, overlayViewer, amount);
 }
 
 function leafMaterialOf(viewer) {
@@ -1938,31 +2127,66 @@ function applyFinishLeaf(viewer, saved) {
   if (scene && typeof scene.queueRender === "function") scene.queueRender();
 }
 
-function resetFinishMood() {
-  state.mood = "";
-  finishChips.forEach((chip) => chip.classList.remove("is-on"));
-  finishSaveEl.classList.remove("is-ready");
-  finishSaveEl.classList.add("is-idle");
-  finishSaveEl.setAttribute("aria-disabled", "true");
+function formatFinishDate(now = new Date()) {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return {
+    label: `${year}. ${month}. ${day}`,
+    stamp: `${year}-${month}-${day}`,
+  };
 }
 
-function showFinish() {
+function syncFinishDate() {
+  if (!finishDateEl) return;
+  const date = formatFinishDate();
+  finishDateEl.dateTime = date.stamp;
+  finishDateEl.textContent = date.label;
+}
+
+function syncFinishView() {
+  screens.finish.dataset.view = state.finishView === "board" ? "board" : "tower";
+}
+
+function bindLiveFinish() {
+  bindFinishViewer(finishClothEl, CHAPTER_MODELS[0], () => applyClothFrame(finishClothEl, picks.cloth));
+  bindFinishViewer(finishRockEl, CHAPTER_MODELS[1], () => setFinishMix(finishRockEl, finishRockLivelyEl, picks.rock));
+  bindFinishViewer(finishRockLivelyEl, ROCK_LIVELY, () => setFinishMix(finishRockEl, finishRockLivelyEl, picks.rock));
+  bindFinishViewer(finishCupEl, CHAPTER_MODELS[2], () => setFinishMix(finishCupEl, finishCupLivelyEl, picks.cup));
+  bindFinishViewer(finishCupLivelyEl, CUP_LIGHT, () => setFinishMix(finishCupEl, finishCupLivelyEl, picks.cup));
+  bindFinishViewer(finishLeafEl, CHAPTER_MODELS[3], applyFinishLeaf);
+  setFinishMix(finishRockEl, finishRockLivelyEl, picks.rock);
+  setFinishMix(finishCupEl, finishCupLivelyEl, picks.cup);
+  if (finishTasteEl) finishTasteEl.src = tastePickSrc(picks.taste);
+  setFinishSmell(smellPickSrc(picks.smell));
+}
+
+function showFinish(item) {
   closeMemo();
+  syncStorySpin(true);
   leaveSmell();
   leaveTaste();
+  syncFinishDate();
   warmFinishTower();
-  bindFinishViewer(finishClothEl, CHAPTER_MODELS[0], () => applyClothFrame(finishClothEl, picks.cloth));
-  bindFinishViewer(finishRockEl, CHAPTER_MODELS[1]);
-  bindFinishViewer(finishRockLivelyEl, ROCK_LIVELY, () => setFinishMix(finishRockLivelyEl, picks.rock));
-  bindFinishViewer(finishCupEl, CHAPTER_MODELS[2]);
-  bindFinishViewer(finishCupLivelyEl, CUP_LIGHT, () => setFinishMix(finishCupLivelyEl, picks.cup));
-  bindFinishViewer(finishLeafEl, CHAPTER_MODELS[3], applyFinishLeaf);
-  setFinishMix(finishRockLivelyEl, picks.rock);
-  setFinishMix(finishCupLivelyEl, picks.cup);
-  resetFinishMood();
-  finishTowerEl.classList.remove("is-in");
-  void finishTowerEl.offsetWidth;
-  finishTowerEl.classList.add("is-in");
+  state.finishFromArchive = Boolean(item);
+  state.finishView = "tower";
+  if (item) {
+    if (finishTowerEl) finishTowerEl.src = item.src;
+    if (item.saved) hydrateFinishTower(finishBoardEl, item.saved);
+    else bindLiveFinish();
+  } else {
+    const match = matchedCategory();
+    state.finishMatch = match;
+    if (finishTowerEl) finishTowerEl.src = match.src;
+    bindLiveFinish();
+  }
+  syncFinishView();
+  finishBoardEl.classList.remove("is-in");
+  void finishBoardEl.offsetWidth;
+  finishBoardEl.classList.add("is-in");
+  screens.finish.dataset.from = state.finishFromArchive ? "archive" : "";
+  if (finishSaveEl) finishSaveEl.hidden = Boolean(item);
+  if (finishCloseEl) finishCloseEl.hidden = !item;
   showScreen("finish");
 }
 
@@ -2005,8 +2229,15 @@ finishMemoToggleEl.addEventListener("click", () => {
 memoSaveEl.addEventListener("click", closeMemo);
 
 function goHome() {
+  if (state.finishFromArchive && state.screen === "finish") {
+    closeLibraryBoard();
+    return;
+  }
   closeMemo();
+  leaveTaste();
+  leaveSmell();
   showScreen("home");
+  syncStorySpin(true);
 }
 
 document.querySelectorAll('[data-action="home"]').forEach((button) => {
@@ -2027,6 +2258,7 @@ document.querySelectorAll(".memo-photo input").forEach((input) => {
 });
 
 document.querySelector(".home-bar-archive").addEventListener("click", () => {
+  renderLibrary();
   showScreen("archive");
 });
 
@@ -2035,6 +2267,87 @@ document.querySelector(".home-bar-close").addEventListener("click", goHome);
 homeObjectEl.addEventListener("click", (event) => {
   event.preventDefault();
 });
+
+let debugKeys = "";
+let debugTaps = 0;
+let debugTapTimer = 0;
+const debugCatchEl = document.querySelector("#debug-catch");
+
+function jumpDebug() {
+  debugKeys = "";
+  debugTaps = 0;
+  if (debugCatchEl) debugCatchEl.value = "";
+  if (DEBUG_JUMP === "intro-3-2") {
+    showScreen("intro-3-2");
+    return;
+  }
+  if (DEBUG_JUMP === "finish") {
+    showFinish();
+    return;
+  }
+  if (DEBUG_JUMP === "smell") {
+    showStory(SMELL_CHAPTER);
+    return;
+  }
+  showStory(TASTE_CHAPTER);
+}
+
+function armDebugCatch() {
+  if (!debugCatchEl || state.screen !== "home") return;
+  debugCatchEl.value = "";
+  try {
+    debugCatchEl.focus({ preventScroll: true });
+  } catch (error) {
+    debugCatchEl.focus();
+  }
+}
+
+function noteDebugText(text) {
+  const next = String(text || "").toLowerCase().replace(/\s/g, "");
+  if (next.includes("qwer") || next.includes("ㅂㅈㄷㄱ")) jumpDebug();
+}
+
+function onDebugKey(event) {
+  if (state.screen !== "home") return;
+  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+  const letter = String(event.code || "").startsWith("Key")
+    ? event.code.slice(3).toLowerCase()
+    : String(event.key || "").toLowerCase();
+  if (!letter || letter.length !== 1) return;
+  debugKeys = (debugKeys + letter).slice(-DEBUG_SKIP.length);
+  if (debugKeys !== DEBUG_SKIP && debugKeys !== "ㅂㅈㄷㄱ") return;
+  event.preventDefault();
+  jumpDebug();
+}
+
+window.addEventListener("keydown", onDebugKey, true);
+document.addEventListener("keydown", onDebugKey, true);
+
+if (debugCatchEl) {
+  debugCatchEl.addEventListener("input", () => noteDebugText(debugCatchEl.value));
+}
+
+const homeMarkEl = document.querySelector(".home-bar-mark");
+if (homeMarkEl) {
+  homeMarkEl.addEventListener("click", (event) => {
+    if (state.screen !== "home") return;
+    event.preventDefault();
+    event.stopPropagation();
+    window.clearTimeout(debugTapTimer);
+    debugTaps += 1;
+    if (debugTaps >= 3) {
+      jumpDebug();
+      return;
+    }
+    debugTapTimer = window.setTimeout(() => {
+      debugTaps = 0;
+    }, 800);
+  });
+}
+
+if (/qwer|taste|smell/i.test(`${location.hash}${location.search}`)) {
+  requestAnimationFrame(jumpDebug);
+}
 
 let homePointer = null;
 let homeWheelLift = 0;
@@ -2158,7 +2471,132 @@ document.querySelectorAll('[data-action="next"]').forEach((button) => {
   });
 });
 
-document.querySelector("#start-tea").addEventListener("click", () => {
+function teaPickCards() {
+  return teaPicksEl ? [...teaPicksEl.querySelectorAll(".tea-pick")] : [];
+}
+
+function teaPickIndex() {
+  if (!teaPicksEl) return 0;
+  const mid = teaPicksEl.scrollLeft + teaPicksEl.clientWidth / 2;
+  let index = 0;
+  let best = Infinity;
+  teaPickCards().forEach((card, i) => {
+    const center = card.offsetLeft + card.offsetWidth / 2;
+    const dist = Math.abs(center - mid);
+    if (dist < best) {
+      best = dist;
+      index = i;
+    }
+  });
+  return index;
+}
+
+function snapTeaPick(index, smooth) {
+  if (!teaPicksEl) return;
+  const cards = teaPickCards();
+  const card = cards[Math.max(0, Math.min(cards.length - 1, index))];
+  if (!card) return;
+  const left = card.offsetLeft - (teaPicksEl.clientWidth - card.offsetWidth) / 2;
+  teaPicksEl.scrollTo({ left: Math.max(0, left), behavior: smooth ? "smooth" : "auto" });
+}
+
+function syncTeaPick() {
+  if (!teaPicksEl || !startTeaEl) return;
+  const cards = teaPickCards();
+  const index = teaPickIndex();
+  cards.forEach((card, i) => {
+    const on = i === index;
+    card.classList.toggle("is-on", on);
+    card.classList.toggle("is-idle", !on);
+    if (on) card.setAttribute("aria-current", "true");
+    else card.removeAttribute("aria-current");
+  });
+  const canStart = cards[index]?.dataset.pick === "oolong";
+  startTeaEl.classList.toggle("is-idle", !canStart);
+  startTeaEl.setAttribute("aria-disabled", canStart ? "false" : "true");
+  if (startTeaCatchEl) startTeaCatchEl.hidden = canStart;
+  if (canStart) hideStartBlockHint();
+}
+
+function showStartBlockHint() {
+  if (!startBlockHintEl) return;
+  startBlockHintEl.classList.remove("is-on", "is-blink");
+  void startBlockHintEl.offsetWidth;
+  startBlockHintEl.classList.add("is-on", "is-blink");
+}
+
+function hideStartBlockHint() {
+  if (!startBlockHintEl) return;
+  startBlockHintEl.classList.remove("is-on", "is-blink");
+}
+
+function resetTeaPicks() {
+  if (!teaPicksEl) return;
+  teaPicksEl.scrollLeft = 0;
+  syncTeaPick();
+}
+
+let teaDrag = null;
+
+if (teaPicksEl) {
+  teaPicksEl.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    teaDrag = {
+      id: event.pointerId,
+      x: event.clientX,
+      left: teaPicksEl.scrollLeft,
+      moved: false,
+    };
+    teaPicksEl.classList.add("is-dragging");
+    teaPicksEl.setPointerCapture(event.pointerId);
+  });
+  teaPicksEl.addEventListener("pointermove", (event) => {
+    if (!teaDrag || event.pointerId !== teaDrag.id) return;
+    const dx = (event.clientX - teaDrag.x) / frameScale();
+    if (Math.abs(dx) > 8) teaDrag.moved = true;
+    teaPicksEl.scrollLeft = teaDrag.left - dx;
+  });
+  const endTeaDrag = (event) => {
+    if (!teaDrag || event.pointerId !== teaDrag.id) return;
+    const moved = teaDrag.moved;
+    teaDrag = null;
+    teaPicksEl.classList.remove("is-dragging");
+    if (moved) teaPicksEl.dataset.dragged = "1";
+    snapTeaPick(teaPickIndex(), true);
+    syncTeaPick();
+  };
+  teaPicksEl.addEventListener("pointerup", endTeaDrag);
+  teaPicksEl.addEventListener("pointercancel", endTeaDrag);
+  teaPicksEl.addEventListener("scroll", syncTeaPick, { passive: true });
+  teaPicksEl.addEventListener("click", (event) => {
+    if (teaPicksEl.dataset.dragged === "1") {
+      teaPicksEl.dataset.dragged = "";
+      return;
+    }
+    const card = event.target.closest(".tea-pick");
+    if (!card) return;
+    snapTeaPick(teaPickCards().indexOf(card), true);
+    syncTeaPick();
+  });
+}
+
+function onBlockedStart(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  showStartBlockHint();
+}
+
+if (startTeaCatchEl) {
+  startTeaCatchEl.addEventListener("pointerdown", onBlockedStart);
+  startTeaCatchEl.addEventListener("click", onBlockedStart);
+}
+
+startTeaEl.addEventListener("click", () => {
+  if (startTeaEl.classList.contains("is-idle")) {
+    showStartBlockHint();
+    return;
+  }
+  hideStartBlockHint();
   showStory(0);
 });
 
@@ -2187,7 +2625,6 @@ continueEl.addEventListener("click", async () => {
   }
   if (state.chapter === SMELL_CHAPTER) {
     modelLeaving = true;
-    await dropSmokeOut();
     showFinish();
     modelLeaving = false;
   }
@@ -2195,20 +2632,11 @@ continueEl.addEventListener("click", async () => {
 
 rangeEl.addEventListener("pointerdown", markSliderTouched);
 rangeEl.addEventListener("keydown", markSliderTouched);
+
 rangeEl.addEventListener("input", () => {
   if (state.phase === "brightness") syncBrightness();
   rememberPick();
   syncChapterObject();
-});
-
-finishChips.forEach((chip) => {
-  chip.addEventListener("click", () => {
-    state.mood = chip.dataset.mood;
-    finishChips.forEach((item) => item.classList.toggle("is-on", item === chip));
-    finishSaveEl.classList.remove("is-idle");
-    finishSaveEl.classList.add("is-ready");
-    finishSaveEl.setAttribute("aria-disabled", "false");
-  });
 });
 
 function captureFinishState() {
@@ -2219,69 +2647,147 @@ function captureFinishState() {
     hue: sight.hue,
     sat: sight.sat,
     value: sight.value,
-    tasteSrc: (finishTasteEl && (finishTasteEl.currentSrc || finishTasteEl.src)) || "asset/image/0002.png",
+    tasteSrc: tastePickSrc(picks.taste),
+    smellSrc: smellPickSrc(picks.smell),
   };
 }
 
-function hydrateFinishTower(tower, saved) {
-  const cloth = tower.querySelector(".finish-cloth");
-  const rock = tower.querySelector(".finish-rock");
-  const rockLively = tower.querySelector(".finish-rock-lively");
-  const cup = tower.querySelector(".finish-cup");
-  const cupLively = tower.querySelector(".finish-cup-lively");
-  const leaf = tower.querySelector(".finish-leaf");
-  const taste = tower.querySelector(".finish-taste");
+function hydrateFinishTower(board, saved) {
+  const cloth = board.querySelector(".finish-cloth");
+  const rock = board.querySelector(".finish-rock");
+  const rockLively = board.querySelector(".finish-rock-lively");
+  const cup = board.querySelector(".finish-cup");
+  const cupLively = board.querySelector(".finish-cup-lively");
+  const leaf = board.querySelector(".finish-leaf");
+  const taste = board.querySelector(".finish-taste");
+  const smell = board.querySelector(".finish-smell");
   bindFinishViewer(cloth, CHAPTER_MODELS[0], () => applyClothFrame(cloth, saved.cloth));
-  bindFinishViewer(rock, CHAPTER_MODELS[1]);
-  bindFinishViewer(rockLively, ROCK_LIVELY, () => setFinishMix(rockLively, saved.rock));
-  bindFinishViewer(cup, CHAPTER_MODELS[2]);
-  bindFinishViewer(cupLively, CUP_LIGHT, () => setFinishMix(cupLively, saved.cup));
+  bindFinishViewer(rock, CHAPTER_MODELS[1], () => setFinishMix(rock, rockLively, saved.rock));
+  bindFinishViewer(rockLively, ROCK_LIVELY, () => setFinishMix(rock, rockLively, saved.rock));
+  bindFinishViewer(cup, CHAPTER_MODELS[2], () => setFinishMix(cup, cupLively, saved.cup));
+  bindFinishViewer(cupLively, CUP_LIGHT, () => setFinishMix(cup, cupLively, saved.cup));
   bindFinishViewer(leaf, CHAPTER_MODELS[3], (viewer) => applyFinishLeaf(viewer, saved));
-  setFinishMix(rockLively, saved.rock);
-  setFinishMix(cupLively, saved.cup);
+  setFinishMix(rock, rockLively, saved.rock);
+  setFinishMix(cup, cupLively, saved.cup);
   if (taste && saved.tasteSrc) taste.src = saved.tasteSrc;
+  if (smell && saved.smellSrc) smell.src = saved.smellSrc;
 }
 
-function cloneFinishTower() {
-  const tower = finishTowerEl.cloneNode(true);
-  tower.removeAttribute("id");
-  tower.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
-  tower.classList.add("is-in");
-  return tower;
+let library = [];
+
+function shuffle(list) {
+  const next = [...list];
+  for (let i = next.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [next[i], next[j]] = [next[j], next[i]];
+  }
+  return next;
 }
 
-function archiveHeart() {
-  const heart = document.createElement("span");
-  heart.className = "archive-heart";
-  const icon = document.createElement("img");
-  icon.src = "asset/icon/archive-heart.svg";
-  icon.alt = "";
-  icon.width = 30;
-  icon.height = 30;
-  heart.append(icon);
-  return heart;
+function librarySlotCount() {
+  return Math.max(4, Math.ceil(library.length / 2) * 2);
 }
 
-function placeArchiveTower(saved) {
-  const cards = [...document.querySelectorAll(".archive-card")];
-  const card = cards.find((item) => !item.querySelector(".finish-tower")) || cards[0];
+function fillArchiveCard(card, item, index) {
+  if (!card || !item) return;
+  const photo = document.createElement("img");
+  photo.className = "archive-card-photo";
+  photo.src = item.src;
+  photo.alt = "";
+  card.dataset.filled = "1";
+  card.dataset.index = String(index);
+  card.replaceChildren(photo);
+}
+
+function emptyArchiveCard(card) {
   if (!card) return;
-  const fit = document.createElement("div");
-  fit.className = "archive-tower-fit";
-  const tower = cloneFinishTower();
-  fit.append(tower);
-  card.replaceChildren(fit, archiveHeart());
-  hydrateFinishTower(tower, saved);
+  delete card.dataset.filled;
+  delete card.dataset.index;
+  card.replaceChildren();
+}
+
+function renderLibrary() {
+  if (!archiveGridEl) return;
+  const slots = librarySlotCount();
+  while (archiveGridEl.children.length < slots) {
+    const card = document.createElement("article");
+    card.className = "archive-card";
+    archiveGridEl.append(card);
+  }
+  while (archiveGridEl.children.length > slots) {
+    archiveGridEl.lastElementChild.remove();
+  }
+  [...archiveGridEl.children].forEach((card, index) => {
+    if (library[index]) fillArchiveCard(card, library[index], index);
+    else emptyArchiveCard(card);
+  });
+}
+
+function seedLibrary() {
+  const byLeaf = { red: [], yellow: [], light: [], deep: [] };
+  CATEGORY.forEach((item) => byLeaf[item.leaf].push(item));
+  library = shuffle(
+    LEAF_KEYS.map((leaf) => {
+      const group = byLeaf[leaf];
+      const pick = group[Math.floor(Math.random() * group.length)];
+      return { src: pick.src, view: "tower" };
+    })
+  );
+  renderLibrary();
+}
+
+function saveFinishToArchive() {
+  const match = state.finishMatch || matchedCategory();
+  library.unshift({
+    src: match.src,
+    saved: captureFinishState(),
+    view: "tower",
+  });
+  state.guideComplete = true;
+  renderLibrary();
+  showScreen("archive");
+}
+
+function closeLibraryBoard() {
+  state.finishFromArchive = false;
+  screens.finish.dataset.from = "";
+  if (finishSaveEl) finishSaveEl.hidden = false;
+  if (finishCloseEl) finishCloseEl.hidden = true;
+  showScreen("archive");
+}
+
+if (archiveGridEl) {
+  archiveGridEl.addEventListener("click", (event) => {
+    const card = event.target.closest(".archive-card");
+    if (!card || card.dataset.index == null) return;
+    const item = library[Number(card.dataset.index)];
+    if (!item) return;
+    showFinish(item);
+  });
+}
+
+if (finishSwapEl) {
+  finishSwapEl.addEventListener("click", () => {
+    if (state.memoOpen) return;
+    state.finishView = state.finishView === "board" ? "tower" : "board";
+    syncFinishView();
+  });
+}
+
+if (finishCloseEl) {
+  finishCloseEl.addEventListener("click", () => {
+    if (state.memoOpen) return;
+    closeLibraryBoard();
+  });
 }
 
 finishSaveEl.addEventListener("click", () => {
-  if (!state.mood || state.memoOpen || finishSaveEl.dataset.saving === "1") return;
+  if (state.memoOpen || finishSaveEl.dataset.saving === "1") return;
   finishSaveEl.dataset.saving = "1";
   try {
-    placeArchiveTower(captureFinishState());
+    saveFinishToArchive();
   } finally {
     finishSaveEl.dataset.saving = "";
-    showScreen("archive");
   }
 });
 colorWheelEl.addEventListener("pointerdown", (event) => {
@@ -2304,7 +2810,13 @@ modelEl.addEventListener("camera-change", (event) => {
   clampZoom();
   if (overlaySrc()) syncRockCamera(true);
   refreshClothShadow();
-  if (event.detail && event.detail.source === "user-interaction") dismissOrbitHint();
+  if (
+    event.detail &&
+    event.detail.source === "user-interaction" &&
+    modelEl.cameraControls
+  ) {
+    dismissOrbitHint();
+  }
 });
 modelEl.addEventListener("pointerdown", () => {
   modelEl.dataset.orbitPress = "1";
@@ -2326,28 +2838,7 @@ livelyEl.addEventListener("load", () => {
   syncRockCamera(true);
 });
 
-tasteStageEl.addEventListener("pointerdown", holdTaste);
-tasteStageEl.addEventListener("pointerup", releaseTaste);
-tasteStageEl.addEventListener("pointercancel", releaseTaste);
-tasteStageEl.addEventListener("pointerleave", (event) => {
-  if (event.relatedTarget && tasteStageEl.contains(event.relatedTarget)) return;
-  releaseTaste();
-});
-tasteStageEl.addEventListener("touchstart", (event) => {
-  holdTaste(event);
-  if (event.cancelable) event.preventDefault();
-}, { passive: false });
-tasteStageEl.addEventListener("touchend", releaseTaste);
-tasteStageEl.addEventListener("touchcancel", releaseTaste);
-tasteStageEl.addEventListener("touchmove", (event) => {
-  if (state.chapter !== TASTE_CHAPTER) return;
-  event.preventDefault();
-}, { passive: false });
-tasteStageEl.addEventListener("dragstart", (event) => event.preventDefault());
-tasteStageEl.addEventListener("contextmenu", (event) => event.preventDefault());
-warmTasteVideos();
-warmSmoke();
-
+seedLibrary();
 setCanvas(screenCanvas(state.screen));
 fitFrame();
 window.addEventListener("resize", fitFrame);

@@ -13,11 +13,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/base.css?v=b19062-4" />
-    <link rel="stylesheet" href="css/app.css?v=edge12" />
+    <link rel="stylesheet" href="css/base.css?v=vib12" />
+    <link rel="stylesheet" href="css/app.css?v=vib61" />
     <script
       type="module"
       src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"
@@ -46,6 +46,7 @@
               preload="auto"
             ></video>
             <button class="home-object" type="button" aria-label="시작"></button>
+            <input class="debug-catch" id="debug-catch" type="text" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-hidden="true" tabindex="-1" />
             <nav class="home-bar">
               <div class="home-bar-inner">
                 <button class="home-bar-link home-bar-home" type="button">HOME</button>
@@ -56,44 +57,13 @@
                   width="66.6671"
                   height="36.2021"
                 />
-                <button class="home-bar-link home-bar-archive" type="button">ARHIVE</button>
+                <button class="home-bar-link home-bar-archive" type="button">ARCHIVE</button>
               </div>
             </nav>
           </section>
 
           <section class="screen" data-screen="archive" hidden>
-            <div class="archive-header">
-              <button class="archive-sort" type="button">
-                오래된 순
-                <img
-                  src="asset/icon/archive-chevron.svg"
-                  alt=""
-                  width="13.3427"
-                  height="7.42387"
-                />
-              </button>
-              <div class="archive-search">
-                <img
-                  src="asset/icon/archive-search.svg"
-                  alt=""
-                  width="24"
-                  height="24"
-                />
-                <span>검색: ‘우롱차’</span>
-              </div>
-              <span class="archive-avatar" aria-hidden="true"></span>
-            </div>
-            <div class="archive-grid">
-              <article class="archive-card"></article>
-              <article class="archive-card"></article>
-              <article class="archive-card"></article>
-              <article class="archive-card"></article>
-              <article class="archive-card"></article>
-              <article class="archive-card"></article>
-              <article class="archive-card"></article>
-              <article class="archive-card"></article>
-              <article class="archive-card"></article>
-            </div>
+            <div class="archive-grid" id="archive-grid"></div>
             <nav class="home-bar">
               <div class="home-bar-inner">
                 <button class="home-bar-link home-bar-close" type="button">CLOSE</button>
@@ -199,30 +169,36 @@
                   height="56.5095"
                 />
               </button>
-              <p class="note-label label-social">사회적 맥락</p>
-              <article class="note note-mist note-social">
-                <p>
-                  이 시간엔 보통 혼자 작업하는데<br />
-                  오늘은 지윤이랑 카페 약속이 있어요.<br />
-                  나눠 마시기 좋은 차를 찾았어요.
-                </p>
-              </article>
-              <p class="note-label label-space">공간&nbsp;&nbsp;·&nbsp;&nbsp;환경</p>
-              <article class="note note-ink note-space">
-                <p>
-                  오늘은 맑고 22°C인 오후예요.<br />
-                  비슷한 날엔 향이 오래 남는<br />
-                  차를 마셨어요.
-                </p>
-              </article>
-              <p class="note-label label-state">상황</p>
-              <article class="note note-stone note-state">
-                <p>
-                  마음상태는 "만족"이고, 평소보다<br />
-                  30분 더 잔 기록을 찾았어요.<br />
-                  카페인 부담이 적은 차를 찾았어요.
-                </p>
-              </article>
+              <div class="note-block note-block-right note-place-1">
+                <p class="note-label">사회적 맥락</p>
+                <article class="note note-mist">
+                  <p>
+                    이 시간엔 보통 혼자 작업하는데<br />
+                    오늘은 지윤이랑 카페 약속이 있어요.<br />
+                    나눠 마시기 좋은 차를 찾았어요.
+                  </p>
+                </article>
+              </div>
+              <div class="note-block note-block-left note-place-2">
+                <p class="note-label">공간&nbsp;&nbsp;·&nbsp;&nbsp;환경</p>
+                <article class="note note-ink">
+                  <p>
+                    오늘은 맑고 22°C인 오후예요.<br />
+                    비슷한 날엔 향이 오래 남는<br />
+                    차를 마셨어요.
+                  </p>
+                </article>
+              </div>
+              <div class="note-block note-block-right note-place-3">
+                <p class="note-label">상황</p>
+                <article class="note note-stone">
+                  <p>
+                    마음상태는 "만족"이고, 평소보다<br />
+                    30분 더 잔 기록을 찾았어요.<br />
+                    카페인 부담이 적은 차를 찾았어요.
+                  </p>
+                </article>
+              </div>
             </div>
           </section>
 
@@ -253,43 +229,68 @@
                   height="56.5095"
                 />
               </button>
-              <p class="note-label label-smell">후각</p>
-              <article class="note note-sage note-smell">
-                <p>
-                  지난 기록에서 지난 훈연 향보다<br />
-                  꽃향과 과일 향에 높은 점수를 줬어요.<br />
-                  향의 폭이 넓고 가벼운 차를 찾았어요.
-                </p>
-              </article>
-              <p class="note-label label-taste">미각</p>
-              <article class="note note-ochre note-taste">
-                <p>
-                  쌉쌀하거나 떫은 차를 마신 날엔<br />
-                  "조금 세다"고 남긴 날이 많았어요.<br />
-                  단맛과 고소함이 있는 차를 찾았어요.
-                </p>
-              </article>
-              <p class="note-label label-sight">시각</p>
-              <article class="note note-umber note-sight">
-                <p>
-                  지난 기록에서 찻물 색을 남긴 날은<br />
-                  대부분 맑은 금빛이나 호박빛이었어요.<br />
-                  그런 빛깔의 차를 찾았어요.
-                </p>
-              </article>
+              <div class="note-block note-block-right note-place-1">
+                <p class="note-label">후각</p>
+                <article class="note note-sage">
+                  <p>
+                    지난 기록에서 지난 훈연 향보다<br />
+                    꽃향과 과일 향에 높은 점수를 줬어요.<br />
+                    향의 폭이 넓고 가벼운 차를 찾았어요.
+                  </p>
+                </article>
+              </div>
+              <div class="note-block note-block-left note-place-2">
+                <p class="note-label">미각</p>
+                <article class="note note-ochre">
+                  <p>
+                    쌉쌀하거나 떫은 차를 마신 날엔<br />
+                    "조금 세다"고 남긴 날이 많았어요.<br />
+                    단맛과 고소함이 있는 차를 찾았어요.
+                  </p>
+                </article>
+              </div>
+              <div class="note-block note-block-right note-place-3">
+                <p class="note-label">시각</p>
+                <article class="note note-umber">
+                  <p>
+                    지난 기록에서 찻물 색을 남긴 날은<br />
+                    대부분 맑은 금빛이나 호박빛이었어요.<br />
+                    그런 빛깔의 차를 찾았어요.
+                  </p>
+                </article>
+              </div>
             </div>
           </section>
 
           <section class="screen" data-screen="intro-3-2" hidden>
-            <img class="start-bg" src="asset/image/start-stack.png" alt="" />
-            <div class="start-copy">
-              <h1 class="start-title headline-medium">우롱차</h1>
-              <p class="start-lead">
-                오늘의 맥락과 지난 기록을 엮어 고른 차예요.<br />
-                앞서 본 6가지 감각을 따라 천천히 즐겨볼까요?
-              </p>
+            <img class="start-bg" src="asset/image/start-stack.png?v=032" alt="" />
+            <div class="tea-picks" id="tea-picks">
+              <article class="tea-pick is-on" data-pick="oolong" aria-current="true">
+                <div class="tea-pick-head">
+                  <h1 class="tea-pick-name">우롱차</h1>
+                  <p class="tea-pick-badge">추천</p>
+                </div>
+                <img
+                  class="tea-pick-photo"
+                  src="asset/image/cegoh-chinese-tea-2651717_1920.jpg"
+                  alt=""
+                />
+                <div class="tea-pick-copy">
+                  <p>녹차의 산뜻함과 홍차의 깊은 풍미를 모두 품은 우롱차는 한 잔 안에서도 여러 겹의 표정을 보여줍니다.</p>
+                  <p>첫 모금에서는 코끝에 닿는 은은한 향을, 목 넘김 뒤에는 입안에 길게 남는 단맛과 여운을 따라가 보세요.</p>
+                </div>
+              </article>
+              <article class="tea-pick is-idle" data-pick="other">
+                <div class="tea-pick-head">
+                  <p class="tea-pick-name">다른 차 마시기</p>
+                </div>
+              </article>
             </div>
-            <button class="start-tea headline-small" type="button" id="start-tea">시작</button>
+            <p class="orbit-hint start-block-hint" id="start-block-hint">현재 사용할 수 없는 옵션입니다.</p>
+            <button class="start-tea" type="button" id="start-tea">시작</button>
+            <button class="start-tea-catch" type="button" id="start-tea-catch" hidden>
+              시작
+            </button>
           </section>
 
           <section class="screen screen-chapter" data-screen="chapter" data-tone="mist" hidden>
@@ -325,45 +326,25 @@
               exposure="1.05"
               interaction-prompt="none"
               min-camera-orbit="auto auto 0.5m"
-              loading="lazy"
+              loading="eager"
               hidden
             ></model-viewer>
-            <p class="orbit-hint headline-small" id="orbit-hint">다포를 잡고 돌려보세요</p>
-            <div class="taste-stage" id="taste-stage">
-              <video
-                class="taste-video"
-                data-band="light"
-                src="asset/video/light.mp4?v=srgb"
-                preload="auto"
-                muted
-                playsinline
-                webkit-playsinline
-                draggable="false"
-              ></video>
-              <video
-                class="taste-video"
-                data-band="medium"
-                src="asset/video/medium.mp4?v=srgb"
-                preload="auto"
-                muted
-                playsinline
-                webkit-playsinline
-                draggable="false"
-              ></video>
-              <video
-                class="taste-video"
-                data-band="heavy"
-                src="asset/video/heavy.mp4?v=srgb"
-                preload="auto"
-                muted
-                playsinline
-                webkit-playsinline
-                draggable="false"
-              ></video>
-              <canvas class="taste-frame" id="taste-frame" width="834" height="834"></canvas>
+            <div class="taste-stage" id="taste-stage" hidden>
+              <div class="taste-drop" id="taste-drop">
+                <img class="taste-frame" id="taste-frame" alt="" draggable="false" />
+              </div>
             </div>
-            <div class="smoke-stage" id="smoke-stage">
-              <img class="smoke-frame" id="smoke-frame" alt="" draggable="false" />
+            <div class="smoke-stage" id="smoke-stage" hidden>
+              <video
+                class="smell-video-src"
+                id="smell-video"
+                src="asset/video/aaa.mp4?v=1"
+                muted
+                playsinline
+                preload="auto"
+                disablepictureinpicture
+              ></video>
+              <canvas class="smell-video" id="smell-canvas" width="834" height="834"></canvas>
             </div>
             <button class="guide-home" type="button" data-action="home" aria-label="홈">
               <img src="asset/icon/home.svg" alt="" width="51" height="51" />
@@ -371,10 +352,15 @@
             <button class="memo-toggle" type="button" id="memo-toggle" aria-label="메모">
               <img class="memo-icon" src="asset/icon/close.svg" alt="" width="46" height="46" />
             </button>
+            <div class="sheet-dock">
+            <p class="orbit-hint" id="orbit-hint">다포를 잡고 돌려주세요</p>
             <div class="sheet">
               <div class="sheet-copy">
-                <h2 class="headline-medium" id="chapter-title"></h2>
-                <p class="headline-small" id="chapter-body"></p>
+                <div class="sheet-kicker">
+                  <h2 id="chapter-title"></h2>
+                  <span class="sheet-index" id="chapter-index">01</span>
+                </div>
+                <p id="chapter-body"></p>
               </div>
               <div class="color-pick" id="color-pick" hidden>
                 <canvas id="color-wheel" width="742" height="742" aria-label="찻잎 색"></canvas>
@@ -382,140 +368,164 @@
                 <span class="color-marker" id="color-marker"></span>
               </div>
               <div class="slider" id="chapter-slider" hidden>
-                <div class="slider-labels title-large">
+                <input id="range" type="range" min="0" max="100" value="50" />
+                <div class="slider-labels label-large">
                   <span id="slider-left"></span>
                   <span id="slider-right"></span>
                 </div>
-                <input id="range" type="range" min="0" max="100" value="50" />
               </div>
-              <button class="continue headline-small" type="button" id="continue">
+              <button class="continue" type="button" id="continue">
                 계속
               </button>
             </div>
+            </div>
           </section>
 
-          <section class="screen screen-finish" data-screen="finish" hidden>
-            <button class="guide-home" type="button" data-action="home" aria-label="홈">
-              <img src="asset/icon/home.svg" alt="" width="51" height="51" />
+          <section class="screen screen-finish" data-screen="finish" data-view="tower" hidden>
+            <button class="guide-home finish-swap" type="button" id="finish-swap" aria-label="전환">
+              <img src="asset/icon/change.png" alt="" width="24" height="24" />
             </button>
+            <time class="finish-date" id="finish-date"></time>
             <button class="memo-toggle" type="button" id="finish-memo-toggle" aria-label="메모">
               <img class="memo-icon" src="asset/icon/close.svg" alt="" width="46" height="46" />
             </button>
-            <div class="finish-tower" id="finish-tower">
-              <div class="finish-layer finish-smoke" id="finish-smoke" aria-hidden="true">
-                <span class="finish-wisp"></span>
-                <span class="finish-wisp"></span>
-                <span class="finish-wisp"></span>
-                <span class="finish-wisp"></span>
-                <span class="finish-wisp"></span>
-              </div>
-              <model-viewer
-                id="finish-cloth"
-                class="finish-layer finish-cloth"
-                alt="다포"
-                camera-orbit="400deg 76deg auto"
-                field-of-view="20deg"
-                min-field-of-view="20deg"
-                max-field-of-view="20deg"
-                shadow-intensity="0"
-                exposure="1.05"
-                interaction-prompt="none"
-                disable-zoom
-                disable-pan
-                disable-tap
-                loading="eager"
-              ></model-viewer>
-              <model-viewer
-                id="finish-rock"
-                class="finish-layer finish-rock"
-                alt="돌"
-                camera-orbit="400deg 76deg auto"
-                field-of-view="20deg"
-                min-field-of-view="20deg"
-                max-field-of-view="20deg"
-                shadow-intensity="0"
-                exposure="1.05"
-                interaction-prompt="none"
-                disable-zoom
-                disable-pan
-                disable-tap
-                loading="eager"
-              ></model-viewer>
-              <model-viewer
-                id="finish-rock-lively"
-                class="finish-layer finish-rock-lively"
-                alt=""
-                camera-orbit="400deg 76deg auto"
-                field-of-view="20deg"
-                min-field-of-view="20deg"
-                max-field-of-view="20deg"
-                shadow-intensity="0"
-                exposure="1.05"
-                interaction-prompt="none"
-                disable-zoom
-                disable-pan
-                disable-tap
-                loading="eager"
-              ></model-viewer>
-              <model-viewer
-                id="finish-cup"
-                class="finish-layer finish-cup"
-                alt="백자"
-                camera-orbit="400deg 76deg auto"
-                field-of-view="20deg"
-                min-field-of-view="20deg"
-                max-field-of-view="20deg"
-                shadow-intensity="0"
-                exposure="1.05"
-                interaction-prompt="none"
-                disable-zoom
-                disable-pan
-                disable-tap
-                loading="eager"
-              ></model-viewer>
-              <model-viewer
-                id="finish-cup-lively"
-                class="finish-layer finish-cup-lively"
-                alt=""
-                camera-orbit="400deg 76deg auto"
-                field-of-view="20deg"
-                min-field-of-view="20deg"
-                max-field-of-view="20deg"
-                shadow-intensity="0"
-                exposure="1.05"
-                interaction-prompt="none"
-                disable-zoom
-                disable-pan
-                disable-tap
-                loading="eager"
-              ></model-viewer>
-              <model-viewer
-                id="finish-leaf"
-                class="finish-layer finish-leaf"
-                alt="찻잎"
-                camera-orbit="400deg 74deg auto"
-                field-of-view="22deg"
-                min-field-of-view="22deg"
-                max-field-of-view="22deg"
-                shadow-intensity="0"
-                exposure="1.35"
-                interaction-prompt="none"
-                disable-zoom
-                disable-pan
-                disable-tap
-                loading="eager"
-              ></model-viewer>
-              <img class="finish-layer finish-taste" id="finish-taste" src="asset/image/0002.png" alt="" />
+            <img class="finish-tower" id="finish-tower" alt="" />
+            <div class="finish-board" id="finish-board">
+              <article class="finish-cell" data-tone="mist" data-sense="cloth">
+                <div class="finish-cell-stage">
+                  <model-viewer
+                    id="finish-cloth"
+                    class="finish-layer finish-cloth"
+                    alt="다포"
+                    camera-orbit="400deg 76deg auto"
+                    field-of-view="28deg"
+                    min-field-of-view="28deg"
+                    max-field-of-view="28deg"
+                    shadow-intensity="0"
+                    exposure="1.05"
+                    interaction-prompt="none"
+                    disable-zoom
+                    disable-pan
+                    disable-tap
+                    loading="eager"
+                  ></model-viewer>
+                </div>
+                <p class="finish-cell-label"><span>01</span>상황</p>
+              </article>
+              <article class="finish-cell" data-tone="ink" data-sense="rock">
+                <div class="finish-cell-stage">
+                  <model-viewer
+                    id="finish-rock"
+                    class="finish-layer finish-rock"
+                    alt="돌"
+                    camera-orbit="400deg 76deg auto"
+                    field-of-view="28deg"
+                    min-field-of-view="28deg"
+                    max-field-of-view="28deg"
+                    shadow-intensity="0"
+                    exposure="1.05"
+                    interaction-prompt="none"
+                    disable-zoom
+                    disable-pan
+                    disable-tap
+                    loading="eager"
+                  ></model-viewer>
+                  <model-viewer
+                    id="finish-rock-lively"
+                    class="finish-layer finish-rock-lively"
+                    alt=""
+                    camera-orbit="400deg 76deg auto"
+                    field-of-view="28deg"
+                    min-field-of-view="28deg"
+                    max-field-of-view="28deg"
+                    shadow-intensity="0"
+                    exposure="1.05"
+                    interaction-prompt="none"
+                    disable-zoom
+                    disable-pan
+                    disable-tap
+                    loading="eager"
+                  ></model-viewer>
+                </div>
+                <p class="finish-cell-label"><span>02</span>공간 · 환경</p>
+              </article>
+              <article class="finish-cell" data-tone="stone" data-sense="cup">
+                <div class="finish-cell-stage">
+                  <model-viewer
+                    id="finish-cup"
+                    class="finish-layer finish-cup"
+                    alt="백자"
+                    camera-orbit="400deg 76deg auto"
+                    field-of-view="28deg"
+                    min-field-of-view="28deg"
+                    max-field-of-view="28deg"
+                    shadow-intensity="0"
+                    exposure="1.05"
+                    interaction-prompt="none"
+                    disable-zoom
+                    disable-pan
+                    disable-tap
+                    loading="eager"
+                  ></model-viewer>
+                  <model-viewer
+                    id="finish-cup-lively"
+                    class="finish-layer finish-cup-lively"
+                    alt=""
+                    camera-orbit="400deg 76deg auto"
+                    field-of-view="28deg"
+                    min-field-of-view="28deg"
+                    max-field-of-view="28deg"
+                    shadow-intensity="0"
+                    exposure="1.05"
+                    interaction-prompt="none"
+                    disable-zoom
+                    disable-pan
+                    disable-tap
+                    loading="eager"
+                  ></model-viewer>
+                </div>
+                <p class="finish-cell-label"><span>03</span>사회적 맥락</p>
+              </article>
+              <article class="finish-cell" data-tone="umber" data-sense="leaf">
+                <div class="finish-cell-stage">
+                  <model-viewer
+                    id="finish-leaf"
+                    class="finish-layer finish-leaf"
+                    alt="찻잎"
+                    camera-orbit="400deg 78deg auto"
+                    field-of-view="30deg"
+                    min-field-of-view="30deg"
+                    max-field-of-view="30deg"
+                    shadow-intensity="0"
+                    exposure="1.35"
+                    interaction-prompt="none"
+                    disable-zoom
+                    disable-pan
+                    disable-tap
+                    loading="eager"
+                  ></model-viewer>
+                </div>
+                <p class="finish-cell-label"><span>04</span>시각</p>
+              </article>
+              <article class="finish-cell" data-tone="ochre" data-sense="taste">
+                <div class="finish-cell-stage">
+                  <img class="finish-layer finish-taste" id="finish-taste" src="asset/video/taste-cut/050.png?v=nuki" alt="" />
+                </div>
+                <p class="finish-cell-label"><span>05</span>미각</p>
+              </article>
+              <article class="finish-cell" data-tone="sage" data-sense="smell">
+                <div class="finish-cell-stage">
+                  <img class="finish-layer finish-smell" id="finish-smell" src="asset/video/smell-cut/050.png?v=nuki" alt="" />
+                </div>
+                <p class="finish-cell-label"><span>06</span>후각</p>
+              </article>
             </div>
             <div class="finish-panel">
-              <p class="finish-ask headline-small">오늘의 우롱차, 마음에 드셨나요?</p>
-              <div class="finish-chips" role="group" aria-label="오늘의 우롱차 선호도">
-                <button class="finish-chip title-medium" type="button" data-mood="like">마음에 들었어요</button>
-                <button class="finish-chip title-medium" type="button" data-mood="ok">무난했어요</button>
-                <button class="finish-chip title-medium" type="button" data-mood="meh">조금 아쉬웠어요</button>
-              </div>
-              <button class="finish-save headline-small is-idle" type="button" id="finish-save" aria-disabled="true">
+              <button class="finish-save is-ready" type="button" id="finish-save">
                 차곡에 남기기
+              </button>
+              <button class="finish-save is-ready" type="button" id="finish-close" hidden>
+                CLOSE
               </button>
             </div>
           </section>
@@ -523,7 +533,7 @@
           <aside class="memo-sheet" id="memo-sheet" hidden>
             <div class="memo-copy">
               <textarea
-                class="memo-text headline-medium"
+                class="memo-text title-medium"
                 id="memo-text"
                 placeholder="지금의 감각을 작은 메모나 사진으로 담아보세요.&#10;어느 단계에서든 언제든 다시 적고 고칠 수 있어요."
               ></textarea>
@@ -545,13 +555,13 @@
                 </label>
               </div>
             </div>
-            <button class="continue headline-small" type="button" id="memo-save">
+            <button class="continue is-ready" type="button" id="memo-save">
               저장
             </button>
           </aside>
         </main>
       </div>
     </div>
-    <script src="js/app.js?v=131"></script>
+    <script src="js/app.js?v=212"></script>
   </body>
 </html>

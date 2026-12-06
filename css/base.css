@@ -4,8 +4,8 @@
   --color-ink: #000000;
   --color-paper: #ffffff;
   --color-rule: #d9d9d9;
-  --color-sage: #e8ebe3;
-  --color-ochre: #b19062;
+  --color-sage: #e8ebe4;
+  --color-ochre: #a58962;
   --color-umber: #3f3620;
   --color-mist: #e3e3e3;
   --color-stone: #c1bbb1;
@@ -14,45 +14,89 @@
   --color-button-idle: #8b8b8b;
   --color-track: #e9eaec;
   --color-thumb-line: #aaaaaa;
+  --color-line: rgba(0, 0, 0, 0.13);
+  --color-line-strong: rgba(0, 0, 0, 0.4);
 
-  --font-family: "Roboto", "Noto Sans KR", sans-serif;
+  --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
+  --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
-  --display-small-size: 36px;
-  --display-small-line: 44px;
-  --display-small-tracking: 0;
+  --text-large-title-size: 40px;
+  --text-large-title-line: 48px;
+  --text-large-title-tracking: 0.4px;
+  --text-title1-size: 34px;
+  --text-title1-line: 41px;
+  --text-title1-tracking: 0.37px;
+  --text-title2-size: 28px;
+  --text-title2-line: 34px;
+  --text-title2-tracking: 0.36px;
+  --text-title3-size: 26px;
+  --text-title3-line: 32px;
+  --text-title3-tracking: 0.38px;
+  --text-headline-size: 23px;
+  --text-headline-line: 29px;
+  --text-headline-tracking: 0.35px;
+  --text-body-size: 23px;
+  --text-body-line: 29px;
+  --text-body-tracking: 0.35px;
+  --text-callout-size: 22px;
+  --text-callout-line: 28px;
+  --text-callout-tracking: 0.35px;
+  --text-subhead-size: 21px;
+  --text-subhead-line: 26px;
+  --text-subhead-tracking: 0.38px;
+  --text-footnote-size: 17px;
+  --text-footnote-line: 22px;
+  --text-footnote-tracking: -0.41px;
+  --text-caption-size: 16px;
+  --text-caption-line: 21px;
+  --text-caption-tracking: -0.32px;
 
-  --headline-medium-size: 28px;
-  --headline-medium-line: 36px;
-  --headline-medium-tracking: 0;
+  --display-small-size: var(--text-large-title-size);
+  --display-small-line: var(--text-large-title-line);
+  --display-small-tracking: var(--text-large-title-tracking);
+  --headline-medium-size: var(--text-title1-size);
+  --headline-medium-line: var(--text-title1-line);
+  --headline-medium-tracking: var(--text-title1-tracking);
+  --headline-small-size: var(--text-title2-size);
+  --headline-small-line: var(--text-title2-line);
+  --headline-small-tracking: var(--text-title2-tracking);
+  --title-large-size: var(--text-title3-size);
+  --title-large-line: var(--text-title3-line);
+  --title-large-tracking: var(--text-title3-tracking);
+  --title-medium-size: var(--text-body-size);
+  --title-medium-line: var(--text-body-line);
+  --title-medium-tracking: var(--text-body-tracking);
+  --label-large-size: var(--text-footnote-size);
+  --label-large-line: var(--text-footnote-line);
+  --label-large-tracking: var(--text-footnote-tracking);
 
-  --headline-small-size: 24px;
-  --headline-small-line: 32px;
-  --headline-small-tracking: 0;
-
-  --title-large-size: 22px;
-  --title-large-line: 28px;
-  --title-large-tracking: 0;
-
-  --title-medium-size: 16px;
-  --title-medium-line: 24px;
-  --title-medium-tracking: 0.15px;
-
-  --label-large-size: 14px;
-  --label-large-line: 20px;
-  --label-large-tracking: 0.1px;
-
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
   --space-marker: 8px;
   --space-button-y: 12px;
   --space-button-x: 20px;
-  --space-nav: 35px;
-  --space-page: 64px;
+  --space-nav: 24px;
+  --space-page: 28px;
+  --gutter: 28px;
 
-  --radius-card: 16px;
-  --radius-sheet: 40px;
-  --radius-action: 20px;
+  --button-height: 56px;
+  --button-height-compact: 50px;
+  --hit-min: 50px;
+
+  --radius-card: 0px;
+  --radius-sheet: 0px;
+  --radius-action: 0px;
   --radius-pill: 999px;
 
   --marker-width: 2px;
@@ -81,12 +125,13 @@ body {
   background: var(--color-canvas);
   color: var(--color-paper);
   font-family: var(--font-family);
-  font-weight: var(--font-weight-medium);
-  font-size: var(--label-large-size);
-  line-height: var(--label-large-line);
-  letter-spacing: var(--label-large-tracking);
+  font-weight: var(--font-weight-regular);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
+  letter-spacing: var(--text-body-tracking);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
 img,
@@ -115,31 +160,43 @@ a {
 }
 
 .display-small {
-  font-size: var(--display-small-size);
-  line-height: var(--display-small-line);
-  letter-spacing: var(--display-small-tracking);
+  font-size: var(--text-large-title-size);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--text-large-title-line);
+  letter-spacing: var(--text-large-title-tracking);
 }
 
 .headline-medium {
-  font-size: var(--headline-medium-size);
-  line-height: var(--headline-medium-line);
-  letter-spacing: var(--headline-medium-tracking);
+  font-size: var(--text-title1-size);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--text-title1-line);
+  letter-spacing: var(--text-title1-tracking);
 }
 
 .headline-small {
-  font-size: var(--headline-small-size);
-  line-height: var(--headline-small-line);
-  letter-spacing: var(--headline-small-tracking);
+  font-size: var(--text-title2-size);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--text-title2-line);
+  letter-spacing: var(--text-title2-tracking);
 }
 
 .title-large {
-  font-size: var(--title-large-size);
-  line-height: var(--title-large-line);
-  letter-spacing: var(--title-large-tracking);
+  font-size: var(--text-title3-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-title3-line);
+  letter-spacing: var(--text-title3-tracking);
+}
+
+.title-medium {
+  font-size: var(--text-body-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--text-body-line);
+  letter-spacing: var(--text-body-tracking);
 }
 
 .label-large {
-  font-size: var(--label-large-size);
-  line-height: var(--label-large-line);
-  letter-spacing: var(--label-large-tracking);
+  font-size: var(--text-footnote-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--text-footnote-line);
+  letter-spacing: var(--text-footnote-tracking);
 }
