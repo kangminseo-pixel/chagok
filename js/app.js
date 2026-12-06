@@ -242,7 +242,28 @@ function matchedCategory() {
   );
 }
 
+function isStandalone() {
+  return (
+    window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)
+  );
+}
+
+function standaloneBox() {
+  const sw = window.screen && window.screen.width;
+  const sh = window.screen && window.screen.height;
+  if (!sw || !sh) return null;
+  const landscape = window.innerWidth > window.innerHeight;
+  const width = landscape ? Math.max(sw, sh) : Math.min(sw, sh);
+  const height = landscape ? Math.min(sw, sh) : Math.max(sw, sh);
+  return { width, height, left: 0, top: 0 };
+}
+
 function visibleBox() {
+  if (isStandalone()) {
+    const box = standaloneBox();
+    if (box) return box;
+  }
   const view = window.visualViewport;
   if (view) {
     return {
@@ -303,6 +324,8 @@ function fitFrame() {
   coverMaxH = Math.max(coverMaxH, window.innerHeight, document.documentElement.clientHeight, visibleBottom);
   const coverW = coverMaxW;
   const coverH = coverMaxH;
+  viewportEl.style.height = `${coverH}px`;
+  viewportEl.style.bottom = "auto";
   const pinBottom = state.screen === "home" || state.screen === "archive";
   const stageLeft = box.left + (box.width - stageW) / 2;
   const stageTop = pinBottom ? visibleBottom - stageH : box.top + (box.height - stageH) / 2;
