@@ -242,47 +242,16 @@ function matchedCategory() {
   );
 }
 
-function isStandalone() {
-  return (
-    window.navigator.standalone === true ||
-    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)
-  );
-}
-
-function standaloneBox() {
-  const sw = window.screen && window.screen.width;
-  const sh = window.screen && window.screen.height;
-  if (!sw || !sh) return null;
+function screenBox() {
+  const sw = (window.screen && window.screen.width) || window.innerWidth;
+  const sh = (window.screen && window.screen.height) || window.innerHeight;
   const landscape = window.innerWidth > window.innerHeight;
-  const width = landscape ? Math.max(sw, sh) : Math.min(sw, sh);
-  const height = landscape ? Math.min(sw, sh) : Math.max(sw, sh);
-  return { width, height, left: 0, top: 0 };
-}
-
-function visibleBox() {
-  if (isStandalone()) {
-    const box = standaloneBox();
-    if (box) return box;
-  }
-  const view = window.visualViewport;
-  if (view) {
-    return {
-      width: view.width,
-      height: view.height,
-      left: view.offsetLeft,
-      top: view.offsetTop,
-    };
-  }
   return {
-    width: document.documentElement.clientWidth || window.innerWidth,
-    height: document.documentElement.clientHeight || window.innerHeight,
-    left: 0,
-    top: 0,
+    width: landscape ? Math.max(sw, sh) : Math.min(sw, sh),
+    height: landscape ? Math.min(sw, sh) : Math.max(sw, sh),
   };
 }
 
-let coverMaxW = 0;
-let coverMaxH = 0;
 let canvasColor = CANVAS_IDLE;
 
 function paintShell(coverH, inkTop) {
@@ -309,26 +278,20 @@ function paintShell(coverH, inkTop) {
 }
 
 function fitFrame() {
-  const box = visibleBox();
-  viewportEl.style.inset = "0px";
-  viewportEl.style.width = "100%";
-  viewportEl.style.height = "100%";
-  viewportEl.style.minHeight = "100lvh";
+  const box = screenBox();
+  const coverW = box.width;
+  const coverH = box.height;
+  viewportEl.style.inset = "0px auto auto 0px";
+  viewportEl.style.width = `${coverW}px`;
+  viewportEl.style.height = `${coverH}px`;
+  viewportEl.style.minHeight = "0px";
   viewportEl.style.transform = "none";
-  const scale = Math.max(box.width / FRAME_WIDTH, box.height / FRAME_HEIGHT) || 1;
+  const scale = Math.max(coverW / FRAME_WIDTH, coverH / FRAME_HEIGHT) || 1;
   const stageW = FRAME_WIDTH * scale;
   const stageH = FRAME_HEIGHT * scale;
-  const visibleBottom = box.top + box.height;
-  const visibleRight = box.left + box.width;
-  coverMaxW = Math.max(coverMaxW, window.innerWidth, document.documentElement.clientWidth, visibleRight);
-  coverMaxH = Math.max(coverMaxH, window.innerHeight, document.documentElement.clientHeight, visibleBottom);
-  const coverW = coverMaxW;
-  const coverH = coverMaxH;
-  viewportEl.style.height = `${coverH}px`;
-  viewportEl.style.bottom = "auto";
   const pinBottom = state.screen === "home" || state.screen === "archive";
-  const stageLeft = box.left + (box.width - stageW) / 2;
-  const stageTop = pinBottom ? visibleBottom - stageH : box.top + (box.height - stageH) / 2;
+  const stageLeft = (coverW - stageW) / 2;
+  const stageTop = (coverH - stageH) / 2;
   stage.style.width = `${stageW}px`;
   stage.style.height = `${stageH}px`;
   stage.style.left = `${stageLeft}px`;
@@ -3030,7 +2993,6 @@ window.addEventListener("resize", fitFrame);
 window.addEventListener("orientationchange", () => setTimeout(fitFrame, 50));
 if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", fitFrame);
-  window.visualViewport.addEventListener("scroll", fitFrame);
 }
 homeLoopEl.play().catch(() => {});
 warmHomeCut();
