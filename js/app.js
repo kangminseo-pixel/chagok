@@ -190,6 +190,7 @@ const state = {
   guideComplete: false,
   finishView: "tower",
   finishMatch: null,
+  finishSaved: null,
 };
 
 const homeLoopEl = screens.home.querySelector(".home-loop");
@@ -715,7 +716,6 @@ function showStory(index) {
   if (index === 2) prefetchSightModel();
   if (index === TASTE_CHAPTER) {
     warmTaste();
-    warmFinishTower();
     warmSmell();
   }
   syncStorySpin(true);
@@ -2044,6 +2044,20 @@ function rememberPick() {
   if (state.chapter === SMELL_CHAPTER) picks.smell = value;
 }
 
+function parkChapterModels() {
+  syncStorySpin(true);
+  modelEl.autoRotate = false;
+  livelyEl.autoRotate = false;
+  modelEl.hidden = true;
+  livelyEl.hidden = true;
+  try {
+    modelEl.src = "";
+  } catch (error) {}
+  try {
+    livelyEl.src = "";
+  } catch (error) {}
+}
+
 function warmFinishTower() {
   if (warmFinishTower.started) return;
   warmFinishTower.started = true;
@@ -2053,6 +2067,24 @@ function warmFinishTower() {
   finishCupEl.src = CHAPTER_MODELS[2];
   finishCupLivelyEl.src = CUP_LIGHT;
   finishLeafEl.src = CHAPTER_MODELS[3];
+}
+
+let finishBoardBound = false;
+
+function ensureFinishBoard() {
+  if (finishBoardBound) return;
+  finishBoardBound = true;
+  warmFinishTower();
+  if (state.finishSaved) hydrateFinishTower(finishBoardEl, state.finishSaved);
+  else bindLiveFinish();
+}
+
+function guardFinishClicks() {
+  if (!screens.finish) return;
+  screens.finish.style.pointerEvents = "none";
+  window.setTimeout(() => {
+    if (state.screen === "finish") screens.finish.style.pointerEvents = "";
+  }, 500);
 }
 
 function bindFinishViewer(viewer, src, onReady) {
@@ -2175,19 +2207,21 @@ function showFinish(item) {
   syncStorySpin(true);
   leaveSmell();
   leaveTaste();
+  try {
+    parkChapterModels();
+  } catch (error) {}
   syncFinishDate();
-  warmFinishTower();
+  finishBoardBound = false;
+  warmFinishTower.started = false;
   state.finishFromArchive = Boolean(item);
   state.finishView = "tower";
+  state.finishSaved = item && item.saved ? item.saved : null;
   if (item) {
     if (finishTowerEl) finishTowerEl.src = item.src;
-    if (item.saved) hydrateFinishTower(finishBoardEl, item.saved);
-    else bindLiveFinish();
   } else {
     const match = matchedCategory();
     state.finishMatch = match;
     if (finishTowerEl) finishTowerEl.src = match.src;
-    bindLiveFinish();
   }
   syncFinishView();
   restartFinishReveal();
@@ -2195,6 +2229,7 @@ function showFinish(item) {
   if (finishSaveEl) finishSaveEl.hidden = Boolean(item);
   if (finishCloseEl) finishCloseEl.hidden = !item;
   showScreen("finish");
+  guardFinishClicks();
 }
 
 function syncMemoToggles(open) {
@@ -2776,7 +2811,9 @@ if (archiveGridEl) {
 if (finishSwapEl) {
   finishSwapEl.addEventListener("click", () => {
     if (state.memoOpen) return;
-    state.finishView = state.finishView === "board" ? "tower" : "board";
+    const next = state.finishView === "board" ? "tower" : "board";
+    if (next === "board") ensureFinishBoard();
+    state.finishView = next;
     syncFinishView();
     restartFinishReveal();
   });
