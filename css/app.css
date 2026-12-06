@@ -1406,11 +1406,18 @@ body {
   object-fit: cover;
   object-position: center;
   pointer-events: none;
+  opacity: 0;
   filter: brightness(1.16);
 }
 
-.screen-finish[data-view="board"] .finish-tower {
+.finish-tower.is-in {
+  animation: finish-rise 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.screen-finish[data-view="board"] .finish-tower,
+.screen-finish[data-view="board"] .finish-tower.is-in {
   opacity: 0;
+  animation: none;
 }
 
 .screen-finish[data-view="tower"] .finish-board,

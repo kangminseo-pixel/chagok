@@ -206,7 +206,6 @@ const picks = {
 };
 
 const LEAF_KEYS = ["deep", "light", "red", "yellow"];
-const LEAF_HUES = { red: 8, yellow: 48, light: 100, deep: 145 };
 
 function categoryOf(id) {
   const index = id - 1;
@@ -223,22 +222,12 @@ function categoryOf(id) {
 
 const CATEGORY = Array.from({ length: 32 }, (_, index) => categoryOf(index + 1));
 
-function hueDistance(a, b) {
-  const delta = Math.abs(a - b) % 360;
-  return Math.min(delta, 360 - delta);
-}
-
 function nearestLeaf(hue) {
-  let best = "yellow";
-  let dist = Infinity;
-  Object.entries(LEAF_HUES).forEach(([key, value]) => {
-    const d = hueDistance(hue, value);
-    if (d < dist) {
-      dist = d;
-      best = key;
-    }
-  });
-  return best;
+  const h = keptHue(hue);
+  if (h >= 350 || h < 42) return "red";
+  if (h < 80) return "yellow";
+  if (h < 124) return "light";
+  return "deep";
 }
 
 function matchedCategory() {
@@ -2148,6 +2137,16 @@ function syncFinishView() {
   screens.finish.dataset.view = state.finishView === "board" ? "board" : "tower";
 }
 
+function restartFinishReveal() {
+  const incoming = state.finishView === "board" ? finishBoardEl : finishTowerEl;
+  const outgoing = state.finishView === "board" ? finishTowerEl : finishBoardEl;
+  if (outgoing) outgoing.classList.remove("is-in");
+  if (!incoming) return;
+  incoming.classList.remove("is-in");
+  void incoming.offsetWidth;
+  incoming.classList.add("is-in");
+}
+
 function bindLiveFinish() {
   bindFinishViewer(finishClothEl, CHAPTER_MODELS[0], () => applyClothFrame(finishClothEl, picks.cloth));
   bindFinishViewer(finishRockEl, CHAPTER_MODELS[1], () => setFinishMix(finishRockEl, finishRockLivelyEl, picks.rock));
@@ -2181,9 +2180,7 @@ function showFinish(item) {
     bindLiveFinish();
   }
   syncFinishView();
-  finishBoardEl.classList.remove("is-in");
-  void finishBoardEl.offsetWidth;
-  finishBoardEl.classList.add("is-in");
+  restartFinishReveal();
   screens.finish.dataset.from = state.finishFromArchive ? "archive" : "";
   if (finishSaveEl) finishSaveEl.hidden = Boolean(item);
   if (finishCloseEl) finishCloseEl.hidden = !item;
@@ -2771,6 +2768,7 @@ if (finishSwapEl) {
     if (state.memoOpen) return;
     state.finishView = state.finishView === "board" ? "tower" : "board";
     syncFinishView();
+    restartFinishReveal();
   });
 }
 
