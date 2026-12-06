@@ -2836,6 +2836,10 @@ livelyEl.addEventListener("load", () => {
   syncRockCamera(true);
 });
 
+["gesturestart", "gesturechange", "gestureend"].forEach((type) => {
+  document.addEventListener(type, (event) => event.preventDefault());
+});
+
 seedLibrary();
 setCanvas(screenCanvas(state.screen));
 fitFrame();
