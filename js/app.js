@@ -1359,13 +1359,6 @@ function smellLoopEnd() {
   return Math.min(SMELL_LOOP_END, Math.max(duration - 0.04, 0));
 }
 
-function smellTimeForValue(value) {
-  const duration = smellVideoEl && smellVideoEl.duration;
-  if (!duration || !Number.isFinite(duration) || duration <= 0) return 0;
-  const ratio = Math.min(Math.max(Number(value) / 100, 0), 1);
-  return ratio * Math.max(duration - 0.04, 0);
-}
-
 let smellSeekToken = 0;
 
 function smellSourceCrop() {
@@ -1534,28 +1527,49 @@ function startSmellLoop() {
   else smellVideoEl.addEventListener("loadedmetadata", begin, { once: true });
 }
 
+const SMELL_FRAMES = 101;
+const smellImages = [];
+
+function smellFrameSrc(index) {
+  return `asset/video/smell/${String(index).padStart(3, "0")}.jpg?v=1`;
+}
+
+function warmSmellFrames() {
+  if (smellImages.length === SMELL_FRAMES) return;
+  for (let index = 0; index < SMELL_FRAMES; index += 1) {
+    const image = new Image();
+    image.src = smellFrameSrc(index);
+    smellImages[index] = image;
+  }
+}
+
+function smellSlideIndex(value) {
+  const ratio = Math.min(Math.max(Number(value) / 100, 0), 1);
+  return Math.round(ratio * (SMELL_FRAMES - 1));
+}
+
 function syncSmellVideo() {
-  if (state.chapter !== SMELL_CHAPTER || !smellVideoEl) return;
+  if (state.chapter !== SMELL_CHAPTER) return;
   if (shouldSmellLoop()) return;
   const token = ++smellSeekToken;
   stopSmellPaint();
-  smellVideoEl.loop = false;
-  smellVideoEl.pause();
-  const time = smellTimeForValue(rangeEl.value);
-  if (!Number.isFinite(time)) return;
-  const settle = () => {
-    if (token !== smellSeekToken) return;
-    paintSmellFrame();
-  };
-  if (Math.abs(smellVideoEl.currentTime - time) < 0.03) {
-    paintSmellFrame();
-    return;
+  if (smellVideoEl) {
+    smellVideoEl.loop = false;
+    smellVideoEl.pause();
   }
-  smellVideoEl.currentTime = time;
-  smellVideoEl.addEventListener("seeked", settle, { once: true });
+  warmSmellFrames();
+  const image = smellImages[smellSlideIndex(rangeEl.value)];
+  const draw = () => {
+    if (token !== smellSeekToken || !image.naturalWidth) return;
+    const ctx = ensureSmellCtx();
+    if (ctx) ctx.drawImage(image, 0, 0, 834, 834);
+  };
+  if (image.complete && image.naturalWidth) draw();
+  else image.addEventListener("load", draw, { once: true });
 }
 
 function warmSmell() {
+  warmSmellFrames();
   if (!smellVideoEl) return;
   if (!smellVideoEl.getAttribute("src")) smellVideoEl.src = SMELL_SRC;
   smellVideoEl.preload = "auto";
@@ -1590,10 +1604,6 @@ function leaveSmell() {
 if (smellVideoEl) {
   smellVideoEl.addEventListener("loadedmetadata", () => {
     if (state.chapter === SMELL_CHAPTER && !shouldSmellLoop()) syncSmellVideo();
-  });
-  smellVideoEl.addEventListener("seeked", () => {
-    if (state.chapter !== SMELL_CHAPTER || shouldSmellLoop()) return;
-    paintSmellFrame();
   });
 }
 
