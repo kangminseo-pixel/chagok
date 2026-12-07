@@ -27,7 +27,7 @@ const SMELL_CHAPTER = 5;
 const DEBUG_SKIP = "qwer";
 const DEBUG_JUMP = "smell";
 const HOME_CUT_RATE = 2;
-const HOME_TAP_RATE = 1.5;
+const HOME_TAP_RATE = 1.8;
 const HOME_DRAG_RANGE = 580;
 const HOME_DRAG_FINISH = 0.96;
 const HOME_SCRUB_SLOP = 36;
@@ -226,7 +226,7 @@ const CATEGORY = Array.from({ length: 32 }, (_, index) => categoryOf(index + 1))
 function nearestLeaf(hue) {
   const h = keptHue(hue);
   if (h >= 350 || h < 42) return "red";
-  if (h < 80) return "yellow";
+  if (h < 60) return "yellow";
   if (h < 124) return "light";
   return "deep";
 }
@@ -354,31 +354,36 @@ function playVideos(screen) {
 function armPingPong(panel) {
   const main = panel.querySelector("video.bg-video:not(.ping-loop)");
   const loop = panel.querySelector("video.ping-loop");
-  if (!main || !loop || loop.dataset.armed === "1") return;
-  loop.dataset.armed = "1";
+  if (!main || !loop) return;
 
-  const warm = () => {
-    loop.play().then(() => {
-      loop.pause();
+  loop.classList.remove("is-on");
+  loop.pause();
+  try {
+    loop.currentTime = 0;
+  } catch (error) {}
+  try {
+    if (main.currentTime > 0.05) main.currentTime = 0;
+  } catch (error) {}
+  main.play().catch(() => {});
+  loop.muted = true;
+  loop.play().then(() => {
+    if (loop.classList.contains("is-on")) return;
+    loop.pause();
+    try {
       loop.currentTime = 0;
-    }).catch(() => {});
-  };
-  if (loop.readyState >= 2) warm();
-  else loop.addEventListener("canplay", warm, { once: true });
+    } catch (error) {}
+  }).catch(() => {});
 
+  if (loop.dataset.armed === "1") return;
+  loop.dataset.armed = "1";
   main.addEventListener("ended", () => {
     if (main.closest(".screen").hidden) return;
-    const startLoop = () => {
-      loop.classList.add("is-on");
-      loop.play().catch(() => {});
-    };
-    if (loop.paused && loop.currentTime === 0) {
-      startLoop();
-      return;
-    }
-    loop.addEventListener("seeked", startLoop, { once: true });
-    loop.pause();
-    loop.currentTime = 0;
+    const show = () => loop.classList.add("is-on");
+    try {
+      loop.currentTime = 0;
+    } catch (error) {}
+    loop.addEventListener("playing", show, { once: true });
+    loop.play().then(show).catch(() => {});
   });
 }
 
