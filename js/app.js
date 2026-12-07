@@ -27,6 +27,7 @@ const SMELL_CHAPTER = 5;
 const DEBUG_SKIP = "qwer";
 const DEBUG_JUMP = "smell";
 const HOME_CUT_RATE = 2;
+const HOME_TAP_RATE = 1.5;
 const HOME_DRAG_RANGE = 580;
 const HOME_DRAG_FINISH = 0.96;
 const HOME_SCRUB_SLOP = 36;
@@ -2529,10 +2530,13 @@ function startHomeTouchPlay() {
   }
   state.homeScrubbed = true;
   homeCutEl.muted = true;
-  homeCutEl.playbackRate = 1;
+  homeCutEl.playbackRate = HOME_TAP_RATE;
   if (!state.homeCutting) {
     state.homeCutting = true;
-    homeCutEl.play().catch(() => {});
+    homeCutEl.play().catch((error) => {
+      if (error && error.name === "AbortError") return;
+      state.homeCutting = false;
+    });
     watchHomeCut();
     return;
   }
@@ -2568,6 +2572,7 @@ screens.home.addEventListener("pointerdown", (event) => {
   if (state.screen !== "home") return;
   if (state.homeRewinding) return;
   if (event.target.closest(".home-bar-link")) return;
+  if (state.homeCutting) return;
   window.clearTimeout(homeWheelTimer);
   homeWheelLift = 0;
   homePointer = {
