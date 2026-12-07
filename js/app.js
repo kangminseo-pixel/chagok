@@ -3002,6 +3002,8 @@ livelyEl.addEventListener("load", () => {
   syncRockCamera(true);
 });
 
+document.addEventListener("touchstart", () => {}, { passive: true });
+
 ["gesturestart", "gesturechange", "gestureend"].forEach((type) => {
   document.addEventListener(type, (event) => event.preventDefault());
 });

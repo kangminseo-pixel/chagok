@@ -613,7 +613,6 @@ body {
   opacity: 0.4;
 }
 
-.start-tea:not(.is-idle):hover,
 .start-tea:not(.is-idle):active {
   background: var(--color-paper);
   color: var(--color-ink);
@@ -1218,7 +1217,6 @@ body {
   opacity: 0.4;
 }
 
-.continue:not(.is-idle):hover,
 .continue:not(.is-idle):active {
   background: var(--color-ink);
   color: var(--color-paper);
@@ -1232,7 +1230,6 @@ body {
   opacity: 1;
 }
 
-.continue.is-ready:hover,
 .continue.is-ready:active {
   background: var(--color-paper);
   color: var(--color-ink);
@@ -1601,7 +1598,6 @@ body {
   transition: background 0.15s ease, color 0.15s ease;
 }
 
-.finish-save:hover,
 .finish-save:active {
   background: transparent;
   color: var(--color-paper);
