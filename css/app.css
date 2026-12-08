@@ -454,26 +454,9 @@ body {
   width: 834px;
   height: 760px;
   padding: 0 167px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: 167px;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  cursor: grab;
-  touch-action: pan-x;
+  overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-}
-
-.tea-picks::-webkit-scrollbar {
-  display: none;
-}
-
-.tea-picks.is-dragging {
-  cursor: grabbing;
-  scroll-snap-type: none;
 }
 
 .tea-pick {
@@ -488,28 +471,18 @@ body {
   border-radius: var(--radius-sheet);
   background: var(--color-paper);
   color: var(--color-ink);
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
-  transition: border-color 220ms ease;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: opacity 0.15s ease;
 }
 
 .tea-pick.is-on {
   border-color: var(--color-ink);
 }
 
-.tea-pick[data-pick="other"] {
-  justify-content: center;
-  align-items: center;
-}
-
-.tea-pick[data-pick="other"] .tea-pick-head {
-  justify-content: center;
-  width: 100%;
-}
-
-.tea-pick[data-pick="other"] .tea-pick-name {
-  flex: 0 0 auto;
-  text-align: center;
+.tea-pick:active {
+  opacity: 0.85;
 }
 
 .tea-pick-head {
@@ -567,28 +540,6 @@ body {
   flex: 0 0 56px;
 }
 
-.start-block-hint {
-  top: 1054px;
-  left: 167px;
-  bottom: auto;
-  z-index: 6;
-  width: 500px;
-  margin-bottom: 0;
-}
-
-.start-tea-catch {
-  position: absolute;
-  top: 1106px;
-  left: 167px;
-  z-index: 5;
-  width: 500px;
-  height: var(--button-height);
-  border: 0;
-  background: transparent;
-  color: transparent;
-  cursor: default;
-}
-
 .start-tea {
   position: absolute;
   top: 1106px;
@@ -607,13 +558,7 @@ body {
   transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
-.start-tea.is-idle {
-  pointer-events: none;
-  cursor: default;
-  opacity: 0.4;
-}
-
-.start-tea:not(.is-idle):active {
+.start-tea:active {
   background: var(--color-paper);
   color: var(--color-ink);
 }

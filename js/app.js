@@ -169,8 +169,6 @@ const archiveGridEl = document.querySelector("#archive-grid");
 const orbitHintEl = document.querySelector("#orbit-hint");
 const teaPicksEl = document.querySelector("#tea-picks");
 const startTeaEl = document.querySelector("#start-tea");
-const startBlockHintEl = document.querySelector("#start-block-hint");
-const startTeaCatchEl = document.querySelector("#start-tea-catch");
 
 const state = {
   screen: "home",
@@ -477,7 +475,6 @@ function showScreen(name) {
   playVideos(screens[name]);
   fitFrame();
   if (name === "home") requestAnimationFrame(armDebugCatch);
-  if (name === "intro-3-2") requestAnimationFrame(resetTeaPicks);
 }
 
 function frameScale() {
@@ -2647,134 +2644,18 @@ document.querySelectorAll('[data-action="next"]').forEach((button) => {
   });
 });
 
-function teaPickCards() {
-  return teaPicksEl ? [...teaPicksEl.querySelectorAll(".tea-pick")] : [];
+function startGuide() {
+  if (state.screen !== "intro-3-2") return;
+  showStory(0);
 }
 
-function teaPickIndex() {
-  if (!teaPicksEl) return 0;
-  const mid = teaPicksEl.scrollLeft + teaPicksEl.clientWidth / 2;
-  let index = 0;
-  let best = Infinity;
-  teaPickCards().forEach((card, i) => {
-    const center = card.offsetLeft + card.offsetWidth / 2;
-    const dist = Math.abs(center - mid);
-    if (dist < best) {
-      best = dist;
-      index = i;
-    }
-  });
-  return index;
-}
-
-function snapTeaPick(index, smooth) {
-  if (!teaPicksEl) return;
-  const cards = teaPickCards();
-  const card = cards[Math.max(0, Math.min(cards.length - 1, index))];
-  if (!card) return;
-  const left = card.offsetLeft - (teaPicksEl.clientWidth - card.offsetWidth) / 2;
-  teaPicksEl.scrollTo({ left: Math.max(0, left), behavior: smooth ? "smooth" : "auto" });
-}
-
-function syncTeaPick() {
-  if (!teaPicksEl || !startTeaEl) return;
-  const cards = teaPickCards();
-  const index = teaPickIndex();
-  cards.forEach((card, i) => {
-    const on = i === index;
-    card.classList.toggle("is-on", on);
-    card.classList.toggle("is-idle", !on);
-    if (on) card.setAttribute("aria-current", "true");
-    else card.removeAttribute("aria-current");
-  });
-  const canStart = cards[index]?.dataset.pick === "oolong";
-  startTeaEl.classList.toggle("is-idle", !canStart);
-  startTeaEl.setAttribute("aria-disabled", canStart ? "false" : "true");
-  if (startTeaCatchEl) startTeaCatchEl.hidden = canStart;
-  if (canStart) hideStartBlockHint();
-}
-
-function showStartBlockHint() {
-  if (!startBlockHintEl) return;
-  startBlockHintEl.classList.remove("is-on", "is-blink");
-  void startBlockHintEl.offsetWidth;
-  startBlockHintEl.classList.add("is-on", "is-blink");
-}
-
-function hideStartBlockHint() {
-  if (!startBlockHintEl) return;
-  startBlockHintEl.classList.remove("is-on", "is-blink");
-}
-
-function resetTeaPicks() {
-  if (!teaPicksEl) return;
-  teaPicksEl.scrollLeft = 0;
-  syncTeaPick();
-}
-
-let teaDrag = null;
+startTeaEl.addEventListener("click", startGuide);
 
 if (teaPicksEl) {
-  teaPicksEl.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) return;
-    teaDrag = {
-      id: event.pointerId,
-      x: event.clientX,
-      left: teaPicksEl.scrollLeft,
-      moved: false,
-    };
-    teaPicksEl.classList.add("is-dragging");
-    teaPicksEl.setPointerCapture(event.pointerId);
-  });
-  teaPicksEl.addEventListener("pointermove", (event) => {
-    if (!teaDrag || event.pointerId !== teaDrag.id) return;
-    const dx = (event.clientX - teaDrag.x) / frameScale();
-    if (Math.abs(dx) > 8) teaDrag.moved = true;
-    teaPicksEl.scrollLeft = teaDrag.left - dx;
-  });
-  const endTeaDrag = (event) => {
-    if (!teaDrag || event.pointerId !== teaDrag.id) return;
-    const moved = teaDrag.moved;
-    teaDrag = null;
-    teaPicksEl.classList.remove("is-dragging");
-    if (moved) teaPicksEl.dataset.dragged = "1";
-    snapTeaPick(teaPickIndex(), true);
-    syncTeaPick();
-  };
-  teaPicksEl.addEventListener("pointerup", endTeaDrag);
-  teaPicksEl.addEventListener("pointercancel", endTeaDrag);
-  teaPicksEl.addEventListener("scroll", syncTeaPick, { passive: true });
   teaPicksEl.addEventListener("click", (event) => {
-    if (teaPicksEl.dataset.dragged === "1") {
-      teaPicksEl.dataset.dragged = "";
-      return;
-    }
-    const card = event.target.closest(".tea-pick");
-    if (!card) return;
-    snapTeaPick(teaPickCards().indexOf(card), true);
-    syncTeaPick();
+    if (event.target.closest('.tea-pick[data-pick="oolong"]')) startGuide();
   });
 }
-
-function onBlockedStart(event) {
-  event.preventDefault();
-  event.stopPropagation();
-  showStartBlockHint();
-}
-
-if (startTeaCatchEl) {
-  startTeaCatchEl.addEventListener("pointerdown", onBlockedStart);
-  startTeaCatchEl.addEventListener("click", onBlockedStart);
-}
-
-startTeaEl.addEventListener("click", () => {
-  if (startTeaEl.classList.contains("is-idle")) {
-    showStartBlockHint();
-    return;
-  }
-  hideStartBlockHint();
-  showStory(0);
-});
 
 let modelLeaving = false;
 
