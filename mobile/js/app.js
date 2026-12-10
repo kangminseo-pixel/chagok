@@ -2916,6 +2916,39 @@ function resumeHomeLoop() {
   if (homeLoopEl.paused) homeLoopEl.play().catch(() => {});
 }
 
+const powerNoteEl = document.querySelector("#power-note");
+
+function hidePowerNote() {
+  if (powerNoteEl) powerNoteEl.hidden = true;
+}
+
+function checkAutoplay() {
+  if (!powerNoteEl || state.screen !== "home" || !homeLoopEl.paused) return;
+  const attempt = homeLoopEl.play();
+  if (!attempt) return;
+  attempt.catch((error) => {
+    if (error && error.name === "NotAllowedError" && state.screen === "home" && homeLoopEl.paused) {
+      powerNoteEl.hidden = false;
+    }
+  });
+}
+
+if (powerNoteEl) {
+  powerNoteEl.addEventListener("click", () => {
+    hidePowerNote();
+    resumeHomeLoop();
+  });
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!powerNoteEl.hidden && !powerNoteEl.contains(event.target)) hidePowerNote();
+    },
+    true
+  );
+}
+homeLoopEl.addEventListener("playing", hidePowerNote);
+window.setTimeout(checkAutoplay, 600);
+
 document.addEventListener("touchend", resumeHomeLoop, { passive: true });
 document.addEventListener("visibilitychange", resumeHomeLoop);
 window.addEventListener("pageshow", resumeHomeLoop);
