@@ -401,7 +401,7 @@ function armPingPong(panel) {
 }
 
 const introVideo = document.querySelector('[data-screen="intro-2"] video');
-const INTRO_SKIP = 1;
+const INTRO_SKIP = 0.4;
 
 function seekIntro(video) {
   const seek = () => {
