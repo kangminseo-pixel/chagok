@@ -204,7 +204,7 @@ const picks = {
   brightness: 23,
 };
 
-const LEAF_KEYS = ["deep", "light", "red", "yellow"];
+const LEAF_KEYS = ["deep", "light", "red", "yellow", "orange"];
 
 function categoryOf(id) {
   const index = id - 1;
@@ -219,26 +219,41 @@ function categoryOf(id) {
   };
 }
 
-const CATEGORY = Array.from({ length: 32 }, (_, index) => categoryOf(index + 1));
+function orangeCategory(id, rock, cup, drop) {
+  return { id, src: `asset/image/category/${id}.png`, rock, cup, drop, leaf: "orange" };
+}
+
+const CATEGORY = [
+  ...Array.from({ length: 32 }, (_, index) => categoryOf(index + 1)),
+  orangeCategory(33, "light", "matte", "small"),
+  orangeCategory(34, "light", "gloss", "small"),
+  orangeCategory(35, "dark", "gloss", "small"),
+  orangeCategory(36, "dark", "gloss", "big"),
+  orangeCategory(37, "dark", "matte", "big"),
+  orangeCategory(38, "light", "matte", "big"),
+  orangeCategory(39, "light", "gloss", "big"),
+];
 
 function nearestLeaf(hue) {
   const h = keptHue(hue);
-  if (h >= 350 || h < 42) return "red";
+  if (h >= 350 || h < 15) return "red";
+  if (h < 45) return "orange";
   if (h < 60) return "yellow";
   if (h < 124) return "light";
   return "deep";
 }
 
 function matchedCategory() {
-  const rock = picks.rock < 50 ? "dark" : "light";
-  const cup = picks.cup < 50 ? "matte" : "gloss";
-  const drop = picks.taste < 50 ? "small" : "big";
+  const want = {
+    rock: picks.rock < 50 ? "dark" : "light",
+    cup: picks.cup < 50 ? "matte" : "gloss",
+    drop: picks.taste < 50 ? "small" : "big",
+  };
   const leaf = nearestLeaf(sight.hue);
-  return (
-    CATEGORY.find(
-      (item) => item.rock === rock && item.cup === cup && item.drop === drop && item.leaf === leaf
-    ) || CATEGORY[0]
-  );
+  const group = CATEGORY.filter((item) => item.leaf === leaf);
+  const score = (item) =>
+    (item.rock === want.rock ? 4 : 0) + (item.cup === want.cup ? 2 : 0) + (item.drop === want.drop ? 1 : 0);
+  return group.reduce((best, item) => (score(item) > score(best) ? item : best), group[0]) || CATEGORY[0];
 }
 
 function screenBox() {
@@ -2766,10 +2781,10 @@ function renderLibrary() {
 }
 
 function seedLibrary() {
-  const byLeaf = { red: [], yellow: [], light: [], deep: [] };
+  const byLeaf = { red: [], yellow: [], light: [], deep: [], orange: [] };
   CATEGORY.forEach((item) => byLeaf[item.leaf].push(item));
   library = shuffle(
-    LEAF_KEYS.map((leaf) => {
+    shuffle(LEAF_KEYS).slice(0, 4).map((leaf) => {
       const group = byLeaf[leaf];
       const pick = group[Math.floor(Math.random() * group.length)];
       return { src: pick.src, view: "tower" };
