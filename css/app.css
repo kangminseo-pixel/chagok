@@ -152,7 +152,7 @@ body {
   white-space: nowrap;
 }
 
-.home-bar-home {
+.home-bar-contact {
   left: 32px;
 }
 
@@ -194,6 +194,44 @@ body {
 .screen[data-screen="archive"] {
   overflow: visible;
   background: var(--color-canvas);
+}
+
+.screen[data-screen="contact"] {
+  overflow: visible;
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.contact-info {
+  position: absolute;
+  top: 85px;
+  left: 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.contact-info p,
+.contact-mobile {
+  margin: 0;
+  font-size: 24px;
+  font-weight: var(--font-weight-bold);
+  line-height: 32px;
+}
+
+.contact-qr {
+  position: absolute;
+  top: 674px;
+  left: 27px;
+  width: 201px;
+  height: 201px;
+}
+
+.contact-mobile {
+  position: absolute;
+  top: 855px;
+  left: 66px;
+  width: 360px;
 }
 
 .screen[data-screen="intro-1-2"],

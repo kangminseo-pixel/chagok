@@ -35,6 +35,7 @@ const CANVAS_IDLE = "#a2a0a0";
 const CANVAS_CUT = "#a09d9d";
 const CANVAS_ARCHIVE = "#989696";
 const CANVAS_FINISH = "#b0aeae";
+const CANVAS_CONTACT = "#000000";
 const TASTE_CANVAS = "#a58962";
 const SMELL_CANVAS = "#e8ebe4";
 const CHAPTER_CANVAS = {
@@ -126,6 +127,7 @@ const HOME_BAR_Y = 1124;
 const screens = {
   home: document.querySelector('[data-screen="home"]'),
   archive: document.querySelector('[data-screen="archive"]'),
+  contact: document.querySelector('[data-screen="contact"]'),
   "intro-1-2": document.querySelector('[data-screen="intro-1-2"]'),
   "intro-2": document.querySelector('[data-screen="intro-2"]'),
   "intro-3": document.querySelector('[data-screen="intro-3"]'),
@@ -303,7 +305,7 @@ function fitFrame() {
   const scale = Math.max(coverW / FRAME_WIDTH, coverH / FRAME_HEIGHT) || 1;
   const stageW = FRAME_WIDTH * scale;
   const stageH = FRAME_HEIGHT * scale;
-  const pinBottom = state.screen === "home" || state.screen === "archive";
+  const pinBottom = state.screen === "home" || state.screen === "archive" || state.screen === "contact";
   const stageLeft = (coverW - stageW) / 2;
   const stageTop = (coverH - stageH) / 2;
   stage.style.width = `${stageW}px`;
@@ -461,6 +463,7 @@ function setCanvas(color) {
 
 function screenCanvas(name) {
   if (name === "finish") return CANVAS_FINISH;
+  if (name === "contact") return CANVAS_CONTACT;
   if (name === "archive" || name === "intro-1-2" || name === "intro-3-2") return CANVAS_ARCHIVE;
   if (name === "chapter") {
     const tone = chapters[state.chapter] && chapters[state.chapter].tone;
@@ -2363,6 +2366,7 @@ function showFinish(item) {
     const match = matchedCategory();
     state.finishMatch = match;
     if (finishTowerEl) finishTowerEl.src = match.src;
+    logRun(match);
   }
   fillFinishBoard(state.finishSaved);
   syncFinishView();
@@ -2446,7 +2450,13 @@ document.querySelector(".home-bar-archive").addEventListener("click", () => {
   showScreen("archive");
 });
 
-document.querySelector(".home-bar-close").addEventListener("click", goHome);
+document.querySelector(".home-bar-contact").addEventListener("click", () => {
+  showScreen("contact");
+});
+
+document.querySelectorAll(".home-bar-close").forEach((button) => {
+  button.addEventListener("click", goHome);
+});
 
 homeObjectEl.addEventListener("click", (event) => {
   event.preventDefault();
@@ -2460,6 +2470,7 @@ const debugCatchEl = document.querySelector("#debug-catch");
 function jumpDebug() {
   debugKeys = "";
   debugTaps = 0;
+  state.debugRun = true;
   if (debugCatchEl) debugCatchEl.value = "";
   if (DEBUG_JUMP === "intro-3-2") {
     showScreen("intro-3-2");
@@ -2661,6 +2672,7 @@ document.querySelectorAll('[data-action="next"]').forEach((button) => {
 
 function startGuide() {
   if (state.screen !== "intro-3-2") return;
+  state.debugRun = false;
   showStory(0);
 }
 
@@ -2792,6 +2804,92 @@ function seedLibrary() {
   );
   renderLibrary();
 }
+
+const LOG_URL = "";
+const LOG_QUEUE_KEY = "chagok-log-queue";
+const LOG_HISTORY_KEY = "chagok-log-history";
+let logFlushing = false;
+
+function readLog(key) {
+  try {
+    const list = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function writeLog(key, list) {
+  try {
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch (error) {}
+}
+
+function pad2(number) {
+  return String(number).padStart(2, "0");
+}
+
+function localStamp(date) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(
+    date.getMinutes()
+  )}:${pad2(date.getSeconds())}`;
+}
+
+function logRun(match) {
+  const rgb = hsvToRgb(sight.hue, sight.sat, sight.value);
+  const record = {
+    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    time: localStamp(new Date()),
+    test: Boolean(state.debugRun),
+    tower: match.id,
+    rock: match.rock,
+    cup: match.cup,
+    drop: match.drop,
+    leaf: match.leaf,
+    leafColor: `#${rgb.map((part) => pad2(Math.round(part).toString(16))).join("")}`,
+    cloth: Math.round(picks.cloth),
+    rockValue: Math.round(picks.rock),
+    cupValue: Math.round(picks.cup),
+    hue: Math.round(keptHue(sight.hue)),
+    brightness: Math.round(picks.brightness),
+    taste: Math.round(picks.taste),
+    smell: Math.round(picks.smell),
+  };
+  writeLog(LOG_HISTORY_KEY, [...readLog(LOG_HISTORY_KEY), record]);
+  writeLog(LOG_QUEUE_KEY, [...readLog(LOG_QUEUE_KEY), record]);
+  flushLog();
+}
+
+async function flushLog() {
+  if (!LOG_URL || logFlushing || !navigator.onLine) return;
+  logFlushing = true;
+  try {
+    while (true) {
+      const queue = readLog(LOG_QUEUE_KEY);
+      if (!queue.length) break;
+      await fetch(LOG_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(queue[0]),
+      });
+      writeLog(
+        LOG_QUEUE_KEY,
+        readLog(LOG_QUEUE_KEY).filter((record) => record.id !== queue[0].id)
+      );
+    }
+  } catch (error) {
+  } finally {
+    logFlushing = false;
+  }
+}
+
+window.addEventListener("online", flushLog);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) flushLog();
+});
+window.setInterval(flushLog, 60000);
+flushLog();
 
 function saveFinishToArchive() {
   const match = state.finishMatch || matchedCategory();
