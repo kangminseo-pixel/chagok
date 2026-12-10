@@ -376,9 +376,7 @@ function armPingPong(panel) {
   try {
     loop.currentTime = 0;
   } catch (error) {}
-  try {
-    if (main.currentTime > 0.05) main.currentTime = 0;
-  } catch (error) {}
+  if (Math.abs(main.currentTime - INTRO_SKIP) > 0.05) seekIntro(main);
   main.play().catch(() => {});
   loop.muted = true;
   loop.play().then(() => {
@@ -403,6 +401,17 @@ function armPingPong(panel) {
 }
 
 const introVideo = document.querySelector('[data-screen="intro-2"] video');
+const INTRO_SKIP = 1;
+
+function seekIntro(video) {
+  const seek = () => {
+    try {
+      video.currentTime = INTRO_SKIP;
+    } catch (error) {}
+  };
+  if (video.readyState >= 1) seek();
+  else video.addEventListener("loadedmetadata", seek, { once: true });
+}
 let introWatching = false;
 
 function watchIntroEnd() {
@@ -420,7 +429,7 @@ function watchIntroEnd() {
       introWatching = false;
       return;
     }
-    if (introVideo.paused && introVideo.currentTime === 0) {
+    if (introVideo.paused && introVideo.currentTime <= INTRO_SKIP + 0.01) {
       requestAnimationFrame(step);
       return;
     }
@@ -664,7 +673,7 @@ function skipStatus() {
 function showIntroTwo() {
   if (state.screen === "intro-2") return;
   introVideo.dataset.holdEnd = "";
-  introVideo.currentTime = 0;
+  seekIntro(introVideo);
   showScreen("intro-2");
 }
 
