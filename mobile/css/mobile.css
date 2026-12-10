@@ -1,0 +1,515 @@
+:root {
+  --frame-width: 390px;
+  --frame-height: 760px;
+
+  --text-large-title-size: 28px;
+  --text-large-title-line: 34px;
+  --text-large-title-tracking: 0.2px;
+  --text-title1-size: 26px;
+  --text-title1-line: 32px;
+  --text-title1-tracking: 0.2px;
+  --text-title2-size: 22px;
+  --text-title2-line: 28px;
+  --text-title2-tracking: 0.2px;
+  --text-title3-size: 22px;
+  --text-title3-line: 28px;
+  --text-title3-tracking: 0.2px;
+  --text-headline-size: 17px;
+  --text-headline-line: 22px;
+  --text-headline-tracking: -0.2px;
+  --text-body-size: 16px;
+  --text-body-line: 24px;
+  --text-body-tracking: -0.2px;
+  --text-callout-size: 15px;
+  --text-callout-line: 21px;
+  --text-callout-tracking: -0.2px;
+  --text-subhead-size: 15px;
+  --text-subhead-line: 20px;
+  --text-subhead-tracking: -0.2px;
+  --text-footnote-size: 13px;
+  --text-footnote-line: 18px;
+  --text-footnote-tracking: -0.1px;
+  --text-caption-size: 12px;
+  --text-caption-line: 16px;
+  --text-caption-tracking: 0px;
+
+  --button-height: 52px;
+  --hit-min: 44px;
+  --phone-bar: 64px;
+  --phone-pad: 16px;
+  --phone-top: 56px;
+  --sense-art: 390px;
+}
+
+.frame {
+  --sense-art-top: max(48px, calc((var(--frame-height) - 290px - var(--sense-art)) / 2 + 24px));
+}
+
+/* home & contact bar */
+
+.home-object {
+  top: 0;
+  left: 40px;
+  width: 310px;
+  height: calc(var(--frame-height) - var(--phone-bar));
+}
+
+.home-bar {
+  top: calc(var(--frame-height) - var(--phone-bar));
+  width: 2000px;
+}
+
+.home-bar-inner {
+  width: var(--frame-width);
+  height: var(--phone-bar);
+}
+
+.home-bar-link {
+  height: var(--phone-bar);
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: 0.2px;
+}
+
+.home-bar-contact {
+  left: 12px;
+}
+
+.home-bar-archive,
+.home-bar-close {
+  left: auto;
+  right: 12px;
+}
+
+.home-bar-mark {
+  top: 15px;
+  width: 56px;
+  height: 30.4px;
+}
+
+.contact-info {
+  top: 56px;
+  left: 24px;
+  right: 24px;
+  gap: 24px;
+}
+
+.contact-info p {
+  font-size: 20px;
+  line-height: 28px;
+  word-break: break-all;
+}
+
+/* archive */
+
+.archive-grid {
+  top: var(--phone-pad);
+  left: var(--phone-pad);
+  gap: 10px;
+  width: calc(var(--frame-width) - var(--phone-pad) * 2);
+  max-height: calc(var(--frame-height) - var(--phone-bar) - var(--phone-pad));
+  padding-bottom: var(--phone-pad);
+}
+
+.archive-card {
+  flex: 0 0 174px;
+  width: 174px;
+  height: 217px;
+}
+
+/* intro 1: status */
+
+.status-copy {
+  top: 64px;
+  gap: 8px;
+  width: 342px;
+}
+
+.status-cards {
+  top: 172px;
+  left: var(--phone-pad);
+  gap: 10px;
+  width: 358px;
+}
+
+.status-card {
+  width: 358px;
+}
+
+.status-card-body {
+  gap: 14px;
+  padding: 18px 16px 0;
+}
+
+.status-stats {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+
+.status-stats-weather {
+  column-gap: 24px;
+}
+
+.status-stats-health {
+  column-gap: 18px;
+}
+
+.status-item {
+  gap: 8px;
+}
+
+.status-source {
+  min-height: 36px;
+  padding: 10px 16px;
+}
+
+/* intro 2 & 3: notes */
+
+.intro-title,
+.intro-title-three {
+  top: 56px;
+  left: 24px;
+}
+
+.next {
+  top: 52px;
+  left: auto;
+  right: 20px;
+  width: 34px;
+  height: 38.4px;
+}
+
+.next img {
+  width: 34px;
+  height: 38.4px;
+}
+
+.note-block {
+  gap: 6px;
+}
+
+.note-block-right {
+  right: var(--phone-pad);
+}
+
+.note-block-left {
+  left: var(--phone-pad);
+}
+
+.note-place-1 {
+  top: calc(var(--frame-height) * 0.27);
+}
+
+.note-place-2 {
+  top: calc(var(--frame-height) * 0.49);
+}
+
+.note-place-3 {
+  top: calc(var(--frame-height) * 0.71);
+}
+
+.note-label {
+  font-size: 16px;
+  line-height: 22px;
+  -webkit-text-stroke: 4px var(--color-paper);
+}
+
+.note {
+  padding: 14px 16px;
+}
+
+/* intro 3-2: tea pick */
+
+.tea-picks {
+  top: var(--phone-top);
+  width: var(--frame-width);
+  height: calc(var(--frame-height) - var(--phone-top) - var(--button-height) - var(--phone-pad) * 3);
+  padding: 0 var(--phone-pad);
+}
+
+.tea-pick {
+  flex: 0 0 358px;
+  width: 358px;
+  height: 100%;
+  padding: 18px;
+}
+
+.tea-pick-photo {
+  flex: 1 1 0;
+  min-height: 120px;
+  height: auto;
+  margin-top: 14px;
+  margin-bottom: 12px;
+}
+
+.tea-pick-copy {
+  gap: 10px;
+  padding-top: 12px;
+  line-height: 22px;
+}
+
+.tea-pick-copy::before {
+  display: none;
+}
+
+.start-tea {
+  top: auto;
+  bottom: var(--phone-pad);
+  left: var(--phone-pad);
+  width: 358px;
+}
+
+/* guide chapters */
+
+.chapter-model {
+  top: var(--phone-top);
+  width: var(--frame-width);
+  height: calc(var(--frame-height) - var(--phone-top) - 260px);
+}
+
+.chapter-model.is-above {
+  transform: translateX(-50%) translateY(-900px);
+}
+
+@keyframes model-drop-in {
+  0% {
+    transform: translateX(-50%) translateY(-900px);
+  }
+  82% {
+    transform: translateX(-50%) translateY(10px);
+  }
+  100% {
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+@keyframes model-drop-out {
+  from {
+    transform: translateX(-50%) translateY(0);
+  }
+  to {
+    transform: translateX(-50%) translateY(1000px);
+  }
+}
+
+.screen-chapter[data-sight="color"] .chapter-model {
+  top: var(--phone-top);
+  bottom: auto;
+  width: var(--frame-width);
+  height: calc(var(--frame-height) - var(--phone-top) - 330px);
+}
+
+.taste-stage,
+.smoke-stage {
+  width: 100%;
+  height: 100%;
+}
+
+.taste-drop {
+  width: var(--sense-art);
+  height: calc(var(--sense-art) + var(--sense-art-top));
+}
+
+.taste-drop.is-above {
+  transform: translateY(-900px);
+}
+
+@keyframes taste-drop-in {
+  0% {
+    transform: translateY(-900px);
+  }
+  82% {
+    transform: translateY(10px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes taste-drop-out {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(1000px);
+  }
+}
+
+.taste-frame,
+.smell-video,
+.smell-video-src {
+  width: var(--sense-art);
+  height: var(--sense-art);
+}
+
+.taste-frame,
+.smell-video {
+  transform: translateY(var(--sense-art-top));
+}
+
+.sheet-dock {
+  bottom: var(--phone-pad);
+  left: var(--phone-pad);
+  width: 358px;
+}
+
+.sheet {
+  gap: 12px;
+  width: 358px;
+}
+
+.sheet-kicker {
+  padding: 14px 16px 12px;
+}
+
+.sheet-copy p {
+  padding: 12px 18px 0;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.orbit-hint {
+  height: 36px;
+  font-size: 14px;
+}
+
+.color-pick:not([hidden]) {
+  width: 190px;
+  height: 190px;
+}
+
+.color-pick canvas {
+  width: 190px;
+  height: 190px;
+}
+
+.color-selected {
+  width: 58px;
+  height: 58px;
+  border-width: 5px;
+}
+
+.color-marker {
+  width: 20px;
+  height: 20px;
+}
+
+.slider:not([hidden]) {
+  gap: 8px;
+  margin: 2px 18px 0;
+}
+
+.slider input[type="range"]::-webkit-slider-thumb {
+  width: 26px;
+  height: 26px;
+  margin-top: -12px;
+}
+
+.slider.is-brightness input[type="range"]::-webkit-slider-thumb {
+  margin-top: -7px;
+}
+
+.memo-toggle,
+.guide-home {
+  top: 8px;
+}
+
+.memo-toggle img,
+.guide-home img {
+  width: 22px;
+  height: 22px;
+}
+
+.memo-toggle {
+  left: auto;
+  right: var(--phone-pad);
+}
+
+.guide-home {
+  left: var(--phone-pad);
+}
+
+.finish-date {
+  top: 8px;
+  left: 68px;
+  width: 254px;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+}
+
+.memo-sheet:not([hidden]) {
+  top: 64px;
+  left: var(--phone-pad);
+  width: 358px;
+  height: calc(var(--frame-height) - 64px - var(--phone-pad));
+  padding: 20px 18px 0;
+}
+
+.memo-sheet .continue {
+  width: calc(100% + 36px);
+  margin: 0 -18px;
+}
+
+.memo-copy {
+  flex: 1 1 auto;
+  gap: 16px;
+  min-height: 0;
+  padding-bottom: 18px;
+}
+
+.memo-text {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 120px;
+}
+
+.memo-photos {
+  gap: 10px;
+}
+
+.memo-photo {
+  width: 100px;
+  height: 100px;
+}
+
+.memo-photo-icon {
+  width: 30px;
+  height: 30px;
+}
+
+/* finish */
+
+.finish-board {
+  top: 60px;
+  left: 12px;
+  gap: 6px;
+  width: 366px;
+  height: calc(var(--frame-height) - 60px - var(--button-height) - var(--phone-pad) * 2);
+}
+
+.finish-cell-label {
+  top: 8px;
+  left: 10px;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.finish-taste,
+.finish-smell {
+  inset: 8px;
+}
+
+.finish-taste {
+  transform: translateY(-14px) scale(0.9);
+}
+
+.finish-smell {
+  transform: translate(-8px, -20px) scale(0.9);
+}
+
+.finish-panel {
+  top: auto;
+  bottom: var(--phone-pad);
+  left: var(--phone-pad);
+  width: 358px;
+}

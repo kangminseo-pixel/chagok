@@ -1520,6 +1520,10 @@ body {
   --progress-bar-height: 0px;
 }
 
+.finish-layer[hidden] {
+  display: none;
+}
+
 .finish-snap {
   object-fit: contain;
   object-position: center 46%;
