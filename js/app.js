@@ -2805,7 +2805,8 @@ function seedLibrary() {
   renderLibrary();
 }
 
-const LOG_URL = "";
+const LOG_URL =
+  "https://script.google.com/macros/s/AKfycbzHW3gPOsVm-Jsw68YTdWnfty30L2LOBbmlTT80cBPhkcnABcIzsNVXgXXjKg17NII/exec";
 const LOG_QUEUE_KEY = "chagok-log-queue";
 const LOG_HISTORY_KEY = "chagok-log-history";
 let logFlushing = false;
