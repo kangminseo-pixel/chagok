@@ -241,7 +241,7 @@ function nearestLeaf(hue) {
   if (h >= 350 || h < 15) return "red";
   if (h < 45) return "orange";
   if (h < 60) return "yellow";
-  if (h < 124) return "light";
+  if (h < 100) return "light";
   return "deep";
 }
 
@@ -925,10 +925,33 @@ function wheelSeam() {
   return (WHEEL_GAP_START / WHEEL_KEPT) * 360;
 }
 
+const WHEEL_HUE_STOPS = [0, 15, 45, 60, 90, 124, WHEEL_GAP_START];
+const WHEEL_SPAN_STOPS = [0, 0.22, 0.38, 0.52, 0.7, 0.84, 1];
+
+function spanToHue(span) {
+  for (let i = 1; i < WHEEL_SPAN_STOPS.length; i += 1) {
+    if (span <= WHEEL_SPAN_STOPS[i]) {
+      const part = (span - WHEEL_SPAN_STOPS[i - 1]) / (WHEEL_SPAN_STOPS[i] - WHEEL_SPAN_STOPS[i - 1]);
+      return WHEEL_HUE_STOPS[i - 1] + part * (WHEEL_HUE_STOPS[i] - WHEEL_HUE_STOPS[i - 1]);
+    }
+  }
+  return WHEEL_GAP_START;
+}
+
+function hueToSpan(hue) {
+  for (let i = 1; i < WHEEL_HUE_STOPS.length; i += 1) {
+    if (hue <= WHEEL_HUE_STOPS[i]) {
+      const part = (hue - WHEEL_HUE_STOPS[i - 1]) / (WHEEL_HUE_STOPS[i] - WHEEL_HUE_STOPS[i - 1]);
+      return WHEEL_SPAN_STOPS[i - 1] + part * (WHEEL_SPAN_STOPS[i] - WHEEL_SPAN_STOPS[i - 1]);
+    }
+  }
+  return 1;
+}
+
 function wheelAngleToHue(angle) {
   const turn = ((angle % 360) + 360) % 360;
   const warm = wheelSeam();
-  if (turn <= warm) return (turn / warm) * WHEEL_GAP_START;
+  if (turn <= warm) return spanToHue(turn / warm);
   return WHEEL_GAP_END + ((turn - warm) / (360 - warm)) * (360 - WHEEL_GAP_END);
 }
 
@@ -967,7 +990,7 @@ function colorAtAngle(angle, sat, value) {
 function hueToWheelAngle(hue) {
   const turn = ((hue % 360) + 360) % 360;
   const warm = (WHEEL_GAP_START / WHEEL_KEPT) * 360;
-  if (turn <= WHEEL_GAP_START) return (turn / WHEEL_GAP_START) * warm;
+  if (turn <= WHEEL_GAP_START) return hueToSpan(turn) * warm;
   if (turn >= WHEEL_GAP_END) {
     return warm + ((turn - WHEEL_GAP_END) / (360 - WHEEL_GAP_END)) * (360 - warm);
   }
