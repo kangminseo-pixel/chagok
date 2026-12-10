@@ -3020,6 +3020,30 @@ livelyEl.addEventListener("load", () => {
   syncRockCamera(true);
 });
 
+const MODEL_LOADING_DELAY = 1500;
+const modelLoadingEl = document.querySelector("#model-loading");
+let modelWaitSince = 0;
+
+function viewerWaiting(viewer) {
+  return Boolean(viewer && !viewer.hidden && viewer.getAttribute("src") && (viewer.dataset.pending === "1" || !viewer.loaded));
+}
+
+function syncModelLoading() {
+  if (!modelLoadingEl) return;
+  const waiting = state.screen === "chapter" && (viewerWaiting(modelEl) || viewerWaiting(livelyEl));
+  if (!waiting) {
+    modelWaitSince = 0;
+    modelLoadingEl.hidden = true;
+    return;
+  }
+  if (!modelWaitSince) modelWaitSince = performance.now();
+  modelLoadingEl.hidden = performance.now() - modelWaitSince < MODEL_LOADING_DELAY;
+}
+
+window.setInterval(syncModelLoading, 200);
+modelEl.addEventListener("load", syncModelLoading);
+livelyEl.addEventListener("load", syncModelLoading);
+
 document.addEventListener("touchstart", () => {}, { passive: true });
 
 function resumeHomeLoop() {
