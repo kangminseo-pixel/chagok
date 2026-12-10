@@ -935,7 +935,7 @@ function wheelSeam() {
 }
 
 const WHEEL_HUE_STOPS = [0, 15, 45, 60, 90, 124, WHEEL_GAP_START];
-const WHEEL_SPAN_STOPS = [0, 0.22, 0.38, 0.52, 0.7, 0.84, 1];
+const WHEEL_SPAN_STOPS = [0, 0.17, 0.43, 0.63, 0.76, 0.87, 1];
 
 function spanToHue(span) {
   for (let i = 1; i < WHEEL_SPAN_STOPS.length; i += 1) {
