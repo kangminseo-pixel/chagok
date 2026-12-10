@@ -2999,6 +2999,15 @@ livelyEl.addEventListener("load", () => {
 
 document.addEventListener("touchstart", () => {}, { passive: true });
 
+function resumeHomeLoop() {
+  if (document.hidden || state.screen !== "home" || state.homeCutting) return;
+  if (homeLoopEl.paused) homeLoopEl.play().catch(() => {});
+}
+
+document.addEventListener("touchend", resumeHomeLoop, { passive: true });
+document.addEventListener("visibilitychange", resumeHomeLoop);
+window.addEventListener("pageshow", resumeHomeLoop);
+
 ["gesturestart", "gesturechange", "gestureend"].forEach((type) => {
   document.addEventListener(type, (event) => event.preventDefault());
 });
