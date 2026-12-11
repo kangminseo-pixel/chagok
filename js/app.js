@@ -473,7 +473,32 @@ function screenCanvas(name) {
   return CANVAS_IDLE;
 }
 
+const IDLE_HOME_MS = 10000;
+let idleTimer = 0;
+
+function armIdleHome() {
+  window.clearTimeout(idleTimer);
+  idleTimer = window.setTimeout(idleHome, IDLE_HOME_MS);
+}
+
+function idleHome() {
+  if (state.screen === "home") return;
+  if (document.hidden || (modelLoadingEl && !modelLoadingEl.hidden)) {
+    armIdleHome();
+    return;
+  }
+  state.finishFromArchive = false;
+  screens.finish.dataset.from = "";
+  goHome();
+}
+
+["pointerdown", "touchstart", "keydown", "input", "wheel"].forEach((type) => {
+  document.addEventListener(type, armIdleHome, { capture: true, passive: true });
+});
+document.addEventListener("visibilitychange", armIdleHome);
+
 function showScreen(name) {
+  armIdleHome();
   if (statusTimer && name !== "intro-1-2") {
     window.clearTimeout(statusTimer);
     statusTimer = 0;
