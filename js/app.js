@@ -243,9 +243,12 @@ function nearestLeaf(hue) {
   return "deep";
 }
 
+// The rock textures blend in linear light, so the rock already looks half-light at 37.
+const ROCK_LIGHT_FROM = 37;
+
 function matchedCategory() {
   const want = {
-    rock: picks.rock < 50 ? "dark" : "light",
+    rock: picks.rock < ROCK_LIGHT_FROM ? "dark" : "light",
     cup: picks.cup < 50 ? "matte" : "gloss",
     drop: picks.taste < 50 ? "small" : "big",
   };
@@ -910,21 +913,21 @@ function hsvToRgb(hue, sat, value) {
   return tone.map((channel) => Math.round((channel + match) * 255));
 }
 
-const WHEEL_GAP_START = 168;
+const WHEEL_GAP_START = 140;
 const WHEEL_GAP_END = 350;
 const WHEEL_KEPT = 360 - (WHEEL_GAP_END - WHEEL_GAP_START);
 const WHEEL_RING_INNER = 0.7;
 const WHEEL_RING_VALUE = 0.82;
 const BRIGHT_VALUE_MAX = 0.82;
 const BRIGHT_VALUE_MIN = 0.4;
-const WHEEL_BLEND = 58;
+const WHEEL_BLEND = 12;
 
 function wheelSeam() {
   return (WHEEL_GAP_START / WHEEL_KEPT) * 360;
 }
 
-const WHEEL_HUE_STOPS = [0, 15, 45, 60, 90, 124, WHEEL_GAP_START];
-const WHEEL_SPAN_STOPS = [0, 0.17, 0.43, 0.63, 0.76, 0.87, 1];
+const WHEEL_HUE_STOPS = [0, 15, 45, 60, 100, WHEEL_GAP_START];
+const WHEEL_SPAN_STOPS = [0, 0.17, 0.38, 0.58, 0.79, 1];
 
 function spanToHue(span) {
   for (let i = 1; i < WHEEL_SPAN_STOPS.length; i += 1) {
@@ -1047,13 +1050,21 @@ function placeColorMarker(hue, angle) {
   colorMarkerEl.style.top = `${size / 2 + Math.sin(markerAngle) * radius}px`;
 }
 
+function unblendedAngle(angle) {
+  const turn = ((angle % 360) + 360) % 360;
+  const seam = wheelSeam();
+  const delta = ((turn - seam + 540) % 360) - 180;
+  if (Math.abs(delta) >= WHEEL_BLEND) return turn;
+  return delta < 0 ? seam - WHEEL_BLEND : (seam + WHEEL_BLEND) % 360;
+}
+
 function pickSightColor(event) {
   const rect = colorWheelEl.getBoundingClientRect();
   const size = colorWheelEl.clientWidth || 371;
   const scale = size / rect.width;
   const dx = (event.clientX - rect.left) * scale - size / 2;
   const dy = (event.clientY - rect.top) * scale - size / 2;
-  const angle = Math.atan2(dy, dx);
+  const angle = (unblendedAngle((Math.atan2(dy, dx) * 180) / Math.PI) * Math.PI) / 180;
   const [hue, sat, value] = rgbToHsv(...colorAtAngle((angle * 180) / Math.PI, 1, WHEEL_RING_VALUE));
   sight.hue = hue;
   sight.sat = sat;
