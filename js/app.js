@@ -487,6 +487,7 @@ function idleHome() {
     armIdleHome();
     return;
   }
+  logDrop("idle");
   state.finishFromArchive = false;
   screens.finish.dataset.from = "";
   goHome();
@@ -662,6 +663,7 @@ let statusTimer = 0;
 
 function showStatus() {
   if (state.screen === "intro-1-2") return;
+  dropLogged = false;
   showScreen("intro-1-2");
   const cards = [...screens["intro-1-2"].querySelectorAll(".status-card")];
   cards.forEach((card) => card.classList.remove("is-in"));
@@ -2497,6 +2499,7 @@ function goHome() {
     closeLibraryBoard();
     return;
   }
+  logDrop("home");
   closeMemo();
   leaveTaste();
   leaveSmell();
@@ -2936,6 +2939,67 @@ function localStamp(date) {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(
     date.getMinutes()
   )}:${pad2(date.getSeconds())}`;
+}
+
+let dropLogged = false;
+
+function dropScreenLabel() {
+  if (state.screen.startsWith("intro")) return "인트로";
+  if (state.screen === "chapter") return "가이드";
+  if (state.screen === "finish") return "결과";
+  if (state.screen === "archive") return "ARCHIVE";
+  if (state.screen === "contact") return "CONTACT";
+  return state.screen;
+}
+
+function dropStep() {
+  if (state.screen === "chapter") {
+    const chapter = chapters[state.chapter];
+    return `${String(state.chapter + 1).padStart(2, "0")} ${chapter ? chapter.title : ""}`.trim();
+  }
+  const names = {
+    "intro-1-2": "상태",
+    "intro-2": "맥락",
+    "intro-3": "기록",
+    "intro-3-2": "차 고르기",
+    finish: "결과",
+  };
+  return names[state.screen] || "";
+}
+
+function dropPhase() {
+  if (state.screen !== "chapter") return "";
+  if (state.phase === "story") return "설명";
+  if (state.phase === "ask") return "슬라이더";
+  if (state.phase === "color") return "색";
+  if (state.phase === "brightness") return "밝기";
+  return state.phase || "";
+}
+
+function shouldLogDrop() {
+  if (dropLogged) return false;
+  if (state.screen === "home" || state.screen === "archive" || state.screen === "contact") return false;
+  if (state.finishFromArchive) return false;
+  if (state.screen === "finish" && state.guideComplete) return false;
+  return true;
+}
+
+function logDrop(reason) {
+  if (!shouldLogDrop()) return;
+  dropLogged = true;
+  const record = {
+    kind: "drop",
+    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    time: localStamp(new Date()),
+    test: Boolean(state.debugRun),
+    screen: dropScreenLabel(),
+    step: dropStep(),
+    phase: dropPhase(),
+    reason: reason === "idle" ? "20초 방치" : "홈 버튼",
+  };
+  writeLog(LOG_HISTORY_KEY, [...readLog(LOG_HISTORY_KEY), record]);
+  writeLog(LOG_QUEUE_KEY, [...readLog(LOG_QUEUE_KEY), record]);
+  flushLog();
 }
 
 function logRun(match) {
