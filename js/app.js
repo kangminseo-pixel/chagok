@@ -2878,6 +2878,22 @@ function renderLibrary() {
   });
 }
 
+function boardSnap(name) {
+  return `asset/image/board/${name}`;
+}
+
+function seededBoard(item) {
+  const cloths = ["cloth-20.jpg", "cloth-50.jpg", "cloth-80.jpg"];
+  return {
+    snapCloth: boardSnap(cloths[Math.floor(Math.random() * cloths.length)]),
+    snapRock: boardSnap(item.rock === "dark" ? "rock-dark.jpg" : "rock-light.jpg"),
+    snapCup: boardSnap(item.cup === "matte" ? "cup-matte.jpg" : "cup-gloss.jpg"),
+    snapLeaf: boardSnap(`leaf-${item.leaf}.jpg`),
+    tasteSrc: tasteCutSrc(item.drop === "small" ? 20 : 80),
+    smellSrc: smellCutSrc(Math.floor(Math.random() * SMELL_CUT_FRAMES)),
+  };
+}
+
 function seedLibrary() {
   const byLeaf = { red: [], yellow: [], light: [], deep: [], orange: [] };
   CATEGORY.forEach((item) => byLeaf[item.leaf].push(item));
@@ -2885,7 +2901,7 @@ function seedLibrary() {
     shuffle(LEAF_KEYS).slice(0, 4).map((leaf) => {
       const group = byLeaf[leaf];
       const pick = group[Math.floor(Math.random() * group.length)];
-      return { src: pick.src, view: "tower" };
+      return { src: pick.src, view: "tower", saved: seededBoard(pick) };
     })
   );
   renderLibrary();
