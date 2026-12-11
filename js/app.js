@@ -473,7 +473,7 @@ function screenCanvas(name) {
   return CANVAS_IDLE;
 }
 
-const IDLE_HOME_MS = 10000;
+const IDLE_HOME_MS = 20000;
 let idleTimer = 0;
 
 function armIdleHome() {
