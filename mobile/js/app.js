@@ -1853,10 +1853,19 @@ function dropModelIn() {
     const needsLoad = modelEl.dataset.pending === "1" || !modelEl.loaded || modelEl.src.split("/").pop() !== file;
     if (!needsLoad) requestAnimationFrame(start);
     else {
-      modelEl.addEventListener("load", () => {
+      const loaded = () => {
+        modelEl.removeEventListener("error", failed);
         modelEl.dataset.pending = "";
         requestAnimationFrame(start);
-      }, { once: true });
+      };
+      const failed = () => {
+        modelEl.removeEventListener("load", loaded);
+        modelEl.style.opacity = "";
+        showSheetAfterDrop();
+        resolve();
+      };
+      modelEl.addEventListener("load", loaded, { once: true });
+      modelEl.addEventListener("error", failed, { once: true });
     }
   });
 }
@@ -1873,14 +1882,22 @@ function dropModelOut() {
   modelEl.classList.add("is-drop-out");
   livelyEl.classList.add("is-drop-out");
   return new Promise((resolve) => {
-    const finish = (event) => {
-      if (event.animationName !== "model-drop-out") return;
-      modelEl.removeEventListener("animationend", finish);
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      modelEl.removeEventListener("animationend", done);
+      window.clearTimeout(timer);
       modelEl.style.visibility = "hidden";
       syncRockLook();
       requestAnimationFrame(() => requestAnimationFrame(resolve));
     };
-    modelEl.addEventListener("animationend", finish);
+    const done = (event) => {
+      if (event.animationName !== "model-drop-out") return;
+      finish();
+    };
+    const timer = window.setTimeout(finish, 1200);
+    modelEl.addEventListener("animationend", done);
   });
 }
 
@@ -2458,6 +2475,7 @@ finishMemoToggleEl.addEventListener("click", () => {
 memoSaveEl.addEventListener("click", closeMemo);
 
 function goHome() {
+  cancelLeaving();
   if (state.finishFromArchive && state.screen === "finish") {
     closeLibraryBoard();
     return;
@@ -2713,6 +2731,7 @@ document.querySelectorAll('[data-action="next"]').forEach((button) => {
 
 function startGuide() {
   if (state.screen !== "intro-3-2") return;
+  cancelLeaving();
   state.debugRun = false;
   showStory(0);
 }
@@ -2726,6 +2745,12 @@ if (teaPicksEl) {
 }
 
 let modelLeaving = false;
+let leaveToken = 0;
+
+function cancelLeaving() {
+  leaveToken += 1;
+  modelLeaving = false;
+}
 
 continueEl.addEventListener("click", async () => {
   if (modelLeaving || state.memoOpen) return;
@@ -2740,13 +2765,16 @@ continueEl.addEventListener("click", async () => {
   }
   if (!state.sliderTouched) return;
   rememberPick();
+  const token = ++leaveToken;
   modelLeaving = true;
   if (state.chapter <= SIGHT_CHAPTER) await snapshotChapterObject();
+  if (token !== leaveToken) return;
   if (state.chapter <= TASTE_CHAPTER) {
     const nextIndex = state.chapter + 1;
     await dropModelOut();
+    if (token !== leaveToken) return;
     await showStory(nextIndex);
-    modelLeaving = false;
+    if (token === leaveToken) modelLeaving = false;
     return;
   }
   if (state.chapter === SMELL_CHAPTER) {
