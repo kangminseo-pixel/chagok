@@ -17,7 +17,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="css/base.css?v=vib13" />
-    <link rel="stylesheet" href="css/app.css?v=vib74" />
+    <link rel="stylesheet" href="css/app.css?v=vib75" />
     <script
       type="module"
       src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"
@@ -394,8 +394,8 @@
           </section>
 
           <section class="screen screen-finish" data-screen="finish" data-view="tower" hidden>
-            <button class="guide-home finish-swap" type="button" id="finish-swap" aria-label="전환">
-              <img src="asset/icon/change.png" alt="" width="24" height="24" />
+            <button class="guide-home" type="button" data-action="home" aria-label="홈">
+              <img src="asset/icon/home.svg" alt="" width="51" height="51" />
             </button>
             <time class="finish-date" id="finish-date"></time>
             <button class="memo-toggle" type="button" id="finish-memo-toggle" aria-label="메모">
@@ -442,10 +442,7 @@
             </div>
             <div class="finish-panel">
               <button class="finish-save is-ready" type="button" id="finish-save">
-                차곡에 남기기
-              </button>
-              <button class="finish-save is-ready" type="button" id="finish-close" hidden>
-                CLOSE
+                내 경험 단계별로 보기
               </button>
             </div>
           </section>
@@ -484,6 +481,6 @@
         </main>
       </div>
     </div>
-    <script src="js/app.js?v=237"></script>
+    <script src="js/app.js?v=238"></script>
   </body>
 </html>

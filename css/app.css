@@ -1258,7 +1258,6 @@ video::-webkit-media-controls-overlay-play-button {
 
 .continue:focus-visible,
 .start-tea:focus-visible,
-.finish-swap:focus-visible,
 .finish-save:focus-visible,
 .slider input:focus-visible,
 .memo-toggle:focus-visible,
@@ -1626,8 +1625,4 @@ video::-webkit-media-controls-overlay-play-button {
 .screen-finish[data-memo="open"] .finish-tower,
 .screen-finish[data-memo="open"] .finish-panel {
   pointer-events: none;
-}
-
-.screen-finish[data-from="archive"] #finish-save {
-  display: none;
 }

@@ -163,10 +163,8 @@ const finishLeafEl = document.querySelector("#finish-leaf");
 const finishTasteEl = document.querySelector("#finish-taste");
 const finishSmellEl = document.querySelector("#finish-smell");
 const finishSaveEl = document.querySelector("#finish-save");
-const finishCloseEl = document.querySelector("#finish-close");
 const finishDateEl = document.querySelector("#finish-date");
 const finishTowerEl = document.querySelector("#finish-tower");
-const finishSwapEl = document.querySelector("#finish-swap");
 const archiveGridEl = document.querySelector("#archive-grid");
 const orbitHintEl = document.querySelector("#orbit-hint");
 const teaPicksEl = document.querySelector("#tea-picks");
@@ -2358,7 +2356,9 @@ function syncFinishDate() {
 }
 
 function syncFinishView() {
-  screens.finish.dataset.view = state.finishView === "board" ? "board" : "tower";
+  const board = state.finishView === "board";
+  screens.finish.dataset.view = board ? "board" : "tower";
+  if (finishSaveEl) finishSaveEl.textContent = board ? "내 경험 차곡차곡 보기" : "내 경험 단계별로 보기";
 }
 
 function restartFinishReveal() {
@@ -2390,13 +2390,12 @@ function showFinish(item) {
     state.finishMatch = match;
     if (finishTowerEl) finishTowerEl.src = match.src;
     logRun(match);
+    saveFinishToArchive(match);
   }
   fillFinishBoard(state.finishSaved);
   syncFinishView();
   restartFinishReveal();
   screens.finish.dataset.from = state.finishFromArchive ? "archive" : "";
-  if (finishSaveEl) finishSaveEl.hidden = Boolean(item);
-  if (finishCloseEl) finishCloseEl.hidden = !item;
   showScreen("finish");
   guardFinishClicks();
 }
@@ -2915,8 +2914,7 @@ document.addEventListener("visibilitychange", () => {
 window.setInterval(flushLog, 60000);
 flushLog();
 
-function saveFinishToArchive() {
-  const match = state.finishMatch || matchedCategory();
+function saveFinishToArchive(match) {
   library.unshift({
     src: match.src,
     saved: captureFinishState(),
@@ -2924,14 +2922,11 @@ function saveFinishToArchive() {
   });
   state.guideComplete = true;
   renderLibrary();
-  showScreen("archive");
 }
 
 function closeLibraryBoard() {
   state.finishFromArchive = false;
   screens.finish.dataset.from = "";
-  if (finishSaveEl) finishSaveEl.hidden = false;
-  if (finishCloseEl) finishCloseEl.hidden = true;
   showScreen("archive");
 }
 
@@ -2945,32 +2940,13 @@ if (archiveGridEl) {
   });
 }
 
-if (finishSwapEl) {
-  finishSwapEl.addEventListener("click", () => {
-    if (state.memoOpen) return;
-    const next = state.finishView === "board" ? "tower" : "board";
-    if (next === "board") fillFinishBoard(state.finishSaved);
-    state.finishView = next;
-    syncFinishView();
-    restartFinishReveal();
-  });
-}
-
-if (finishCloseEl) {
-  finishCloseEl.addEventListener("click", () => {
-    if (state.memoOpen) return;
-    closeLibraryBoard();
-  });
-}
-
 finishSaveEl.addEventListener("click", () => {
-  if (state.memoOpen || finishSaveEl.dataset.saving === "1") return;
-  finishSaveEl.dataset.saving = "1";
-  try {
-    saveFinishToArchive();
-  } finally {
-    finishSaveEl.dataset.saving = "";
-  }
+  if (state.memoOpen) return;
+  const next = state.finishView === "board" ? "tower" : "board";
+  if (next === "board") fillFinishBoard(state.finishSaved);
+  state.finishView = next;
+  syncFinishView();
+  restartFinishReveal();
 });
 colorWheelEl.addEventListener("pointerdown", (event) => {
   colorWheelEl.setPointerCapture(event.pointerId);
