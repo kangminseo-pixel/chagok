@@ -45,7 +45,7 @@
 }
 
 .frame {
-  --sense-art: min(520px, calc(var(--frame-height) - 348px));
+  --sense-art: max(390px, min(520px, calc(var(--frame-height) - 348px)));
   --sense-art-top: max(64px, calc((var(--frame-height) - 300px - var(--sense-art)) / 2 + 8px));
 }
 
