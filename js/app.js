@@ -165,6 +165,7 @@ const finishSmellEl = document.querySelector("#finish-smell");
 const finishSaveEl = document.querySelector("#finish-save");
 const finishDateEl = document.querySelector("#finish-date");
 const finishTowerEl = document.querySelector("#finish-tower");
+const finishArchiveEl = document.querySelector("#finish-archive");
 const archiveGridEl = document.querySelector("#archive-grid");
 const orbitHintEl = document.querySelector("#orbit-hint");
 const teaPicksEl = document.querySelector("#tea-picks");
@@ -236,7 +237,7 @@ const CATEGORY = [
 
 function nearestLeaf(hue) {
   const h = keptHue(hue);
-  if (h >= 350 || h < 15) return "red";
+  if (h >= 350 || h < 24) return "red";
   if (h < 45) return "orange";
   if (h < 60) return "yellow";
   if (h < 100) return "light";
@@ -367,6 +368,20 @@ function playVideos(screen) {
   });
 }
 
+const RECORD_INTRO_RATE = 2;
+const RECORD_INTRO_FAST_FROM = 2.3;
+const RECORD_INTRO_FAST_UNTIL = 6.4;
+
+function syncRecordIntroRate(video) {
+  const screen = video.closest(".screen");
+  if (!screen || screen.dataset.screen !== "intro-3") {
+    video.playbackRate = 1;
+    return;
+  }
+  const fast = video.currentTime >= RECORD_INTRO_FAST_FROM && video.currentTime < RECORD_INTRO_FAST_UNTIL;
+  video.playbackRate = fast ? RECORD_INTRO_RATE : 1;
+}
+
 function armPingPong(panel) {
   const main = panel.querySelector("video.bg-video:not(.ping-loop)");
   const loop = panel.querySelector("video.ping-loop");
@@ -380,6 +395,8 @@ function armPingPong(panel) {
   try {
     if (main.currentTime > 0.05) main.currentTime = 0;
   } catch (error) {}
+  main.playbackRate = 1;
+  syncRecordIntroRate(main);
   main.play().catch(() => {});
   loop.muted = true;
   loop.play().then(() => {
@@ -392,7 +409,9 @@ function armPingPong(panel) {
 
   if (loop.dataset.armed === "1") return;
   loop.dataset.armed = "1";
+  main.addEventListener("timeupdate", () => syncRecordIntroRate(main));
   main.addEventListener("ended", () => {
+    main.playbackRate = 1;
     if (main.closest(".screen").hidden) return;
     const show = () => loop.classList.add("is-on");
     try {
@@ -498,8 +517,52 @@ function idleHome() {
 });
 document.addEventListener("visibilitychange", armIdleHome);
 
+const FINISH_LIFT_MS = 3000;
+const FINISH_REVEAL_MS = 700;
+let finishLiftTimer = 0;
+let finishRevealTimer = 0;
+let finishLiftArmed = false;
+
+function clearFinishLift() {
+  window.clearTimeout(finishLiftTimer);
+  window.clearTimeout(finishRevealTimer);
+  finishLiftTimer = 0;
+  finishRevealTimer = 0;
+  finishLiftArmed = false;
+  if (screens.finish) screens.finish.classList.remove("is-lifted");
+}
+
+function armFinishLift() {
+  window.clearTimeout(finishLiftTimer);
+  finishLiftTimer = 0;
+  if (state.screen !== "finish" || state.finishFromArchive || state.memoOpen) return;
+  if (!screens.finish || screens.finish.classList.contains("is-lifted")) return;
+  finishLiftArmed = true;
+  finishLiftTimer = window.setTimeout(() => {
+    finishLiftTimer = 0;
+    if (state.screen !== "finish" || state.finishFromArchive || state.memoOpen) return;
+    screens.finish.classList.add("is-lifted");
+  }, FINISH_LIFT_MS);
+}
+
+function scheduleFinishLift() {
+  clearFinishLift();
+  if (state.finishFromArchive) return;
+  finishRevealTimer = window.setTimeout(() => {
+    finishRevealTimer = 0;
+    armFinishLift();
+  }, FINISH_REVEAL_MS);
+}
+
+function noteFinishActivity() {
+  if (!finishLiftArmed || state.screen !== "finish") return;
+  if (screens.finish.classList.contains("is-lifted")) return;
+  armFinishLift();
+}
+
 function showScreen(name) {
   armIdleHome();
+  if (name !== "finish") clearFinishLift();
   if (statusTimer && name !== "intro-1-2") {
     window.clearTimeout(statusTimer);
     statusTimer = 0;
@@ -947,7 +1010,7 @@ const WHEEL_RING_INNER = 0.7;
 const WHEEL_RING_VALUE = 0.82;
 const BRIGHT_VALUE_MAX = 0.82;
 const BRIGHT_VALUE_MIN = 0.4;
-const WHEEL_BLEND = 12;
+const WHEEL_BLEND = 22;
 
 function wheelSeam() {
   return (WHEEL_GAP_START / WHEEL_KEPT) * 360;
@@ -1002,17 +1065,71 @@ function rgbToHsv(red, green, blue) {
   return [hue, max === 0 ? 0 : delta / max, max];
 }
 
+function srgbToLinear(channel) {
+  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+}
+
+function linearToSrgb(channel) {
+  const value = Math.min(1, Math.max(0, channel));
+  return value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055;
+}
+
+function rgbToOklab(red, green, blue) {
+  const lr = srgbToLinear(red);
+  const lg = srgbToLinear(green);
+  const lb = srgbToLinear(blue);
+  const l = 0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb;
+  const m = 0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb;
+  const s = 0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb;
+  const lRoot = Math.cbrt(l);
+  const mRoot = Math.cbrt(m);
+  const sRoot = Math.cbrt(s);
+  return [
+    0.2104542553 * lRoot + 0.793617785 * mRoot - 0.0040720468 * sRoot,
+    1.9779984951 * lRoot - 2.428592205 * mRoot + 0.4505937099 * sRoot,
+    0.0259040371 * lRoot + 0.7827717662 * mRoot - 0.808675766 * sRoot,
+  ];
+}
+
+function oklabToRgb(light, a, b) {
+  const lRoot = light + 0.3963377774 * a + 0.2158037573 * b;
+  const mRoot = light - 0.1055613458 * a - 0.0638541728 * b;
+  const sRoot = light - 0.0894841775 * a - 1.291485548 * b;
+  const l = lRoot ** 3;
+  const m = mRoot ** 3;
+  const s = sRoot ** 3;
+  return [
+    linearToSrgb(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    linearToSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    linearToSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+  ];
+}
+
+function hardWheelColor(angle, sat, value) {
+  return hsvUnit(wheelAngleToHue(angle), sat, value);
+}
+
 function colorAtAngle(angle, sat, value) {
   const turn = ((angle % 360) + 360) % 360;
   const tone = value == null ? 1 : value;
   const seam = wheelSeam();
   const delta = ((turn - seam + 540) % 360) - 180;
-  if (Math.abs(delta) >= WHEEL_BLEND) return hsvUnit(wheelAngleToHue(turn), sat, tone);
-  const left = hsvUnit(wheelAngleToHue(seam - WHEEL_BLEND), sat, tone);
-  const right = hsvUnit(wheelAngleToHue((seam + WHEEL_BLEND) % 360), sat, tone);
-  const mix = (delta + WHEEL_BLEND) / (WHEEL_BLEND * 2);
-  const smooth = mix * mix * (3 - 2 * mix);
-  return left.map((channel, index) => channel + (right[index] - channel) * smooth);
+  if (Math.abs(delta) >= WHEEL_BLEND) return hardWheelColor(turn, sat, tone);
+  const sigma = WHEEL_BLEND * 0.5;
+  let light = 0;
+  let a = 0;
+  let b = 0;
+  let weightSum = 0;
+  for (let offset = -WHEEL_BLEND; offset <= WHEEL_BLEND; offset += 1) {
+    const weight = Math.exp(-(offset * offset) / (2 * sigma * sigma));
+    const [red, green, blue] = hardWheelColor(turn + offset, sat, tone);
+    const [sampleLight, sampleA, sampleB] = rgbToOklab(red, green, blue);
+    light += sampleLight * weight;
+    a += sampleA * weight;
+    b += sampleB * weight;
+    weightSum += weight;
+  }
+  return oklabToRgb(light / weightSum, a / weightSum, b / weightSum);
 }
 
 function hueToWheelAngle(hue) {
@@ -2453,6 +2570,7 @@ function showFinish(item) {
   screens.finish.dataset.from = state.finishFromArchive ? "archive" : "";
   showScreen("finish");
   guardFinishClicks();
+  scheduleFinishLift();
 }
 
 function syncMemoToggles(open) {
@@ -2464,6 +2582,8 @@ function syncMemoToggles(open) {
 }
 
 function openMemo() {
+  window.clearTimeout(finishLiftTimer);
+  finishLiftTimer = 0;
   state.memoOpen = true;
   frame.dataset.memo = "open";
   screens.chapter.dataset.memo = "open";
@@ -2479,6 +2599,7 @@ function closeMemo() {
   screens.finish.dataset.memo = "";
   memoSheetEl.hidden = true;
   syncMemoToggles(false);
+  if (state.screen === "finish") armFinishLift();
 }
 
 memoToggleEl.addEventListener("click", () => {
@@ -3083,6 +3204,20 @@ if (archiveGridEl) {
     showFinish(item);
   });
 }
+
+if (finishArchiveEl) {
+  finishArchiveEl.addEventListener("click", () => {
+    clearFinishLift();
+    state.finishFromArchive = false;
+    screens.finish.dataset.from = "";
+    renderLibrary();
+    showScreen("archive");
+  });
+}
+
+["pointermove", "pointerdown", "wheel", "keydown", "touchstart"].forEach((type) => {
+  document.addEventListener(type, noteFinishActivity, { capture: true, passive: true });
+});
 
 finishSaveEl.addEventListener("click", () => {
   if (state.memoOpen) return;
