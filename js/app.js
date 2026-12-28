@@ -1145,6 +1145,15 @@ function syncStorySpin(forceOff) {
   livelyEl.autoRotate = false;
 }
 
+// Every answer that decides the tower is in by the last step, so its picture
+// is fetched there and stands ready when the record opens.
+const towerPhoto = new Image();
+
+function warmTower() {
+  towerPhoto.src = matchedCategory().src;
+  towerPhoto.decode().catch(() => {});
+}
+
 function showStory(index) {
   if (index === 0) resetFinishSnaps();
   const chapter = guideChapter(index);
@@ -1176,6 +1185,7 @@ function showStory(index) {
     warmTaste();
     warmSmell();
   }
+  if (index === SMELL_CHAPTER) warmTower();
   syncStorySpin(true);
   return motion.then(() => {
     resetTurntable(modelEl);
