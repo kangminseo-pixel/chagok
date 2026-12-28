@@ -1,3 +1,5 @@
+document.documentElement.classList.add("js");
+
 const FRAME_WIDTH = 390;
 const FRAME_MIN_HEIGHT = 520;
 let frameHeight = 760;
@@ -32,9 +34,16 @@ const HOME_TAP_RATE = 2;
 const HOME_DRAG_RANGE = 320;
 const HOME_DRAG_FINISH = 0.96;
 const HOME_SCRUB_SLOP = 20;
+const HOME_SCRUB_STEP = 0.06;
 const CANVAS_IDLE = "#a2a0a0";
 const CANVAS_CUT = "#a09d9d";
 const CANVAS_ARCHIVE = "#989696";
+// The page takes the grey the opening films are shown in, so they sit seamlessly
+// and the bars around the page never change colour on the way.
+// Macs show video lighter than phones and tablets do. An iPad also calls itself
+// a Macintosh, but only it has a multi-touch screen.
+const ON_MAC = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
+const CANVAS_FILM = ON_MAC ? CANVAS_IDLE : CANVAS_ARCHIVE;
 const CANVAS_FINISH = "#b0aeae";
 const CANVAS_CONTACT = "#000000";
 const TASTE_CANVAS = "#a58962";
@@ -156,6 +165,9 @@ const finishMemoToggleEl = document.querySelector("#finish-memo-toggle");
 const memoSheetEl = document.querySelector("#memo-sheet");
 const memoSaveEl = document.querySelector("#memo-save");
 const memoTextEl = document.querySelector("#memo-text");
+const memoWarnEl = document.querySelector("#memo-warn");
+const memoKeepEl = document.querySelector("#memo-keep");
+const memoDiscardEl = document.querySelector("#memo-discard");
 const finishBoardEl = document.querySelector("#finish-board");
 const finishClothEl = document.querySelector("#finish-cloth");
 const finishRockEl = document.querySelector("#finish-rock");
@@ -190,10 +202,12 @@ const state = {
   finishView: "tower",
   finishMatch: null,
   finishSaved: null,
+  finishItem: null,
 };
 
 const homeLoopEl = screens.home.querySelector(".home-loop");
 const homeCutEl = screens.home.querySelector(".home-cut");
+const homeWaitEl = screens.home.querySelector(".home-wait");
 const homeObjectEl = screens.home.querySelector(".home-object");
 
 const sight = { hue: 40, sat: 0.62, value: 0.8, pickValue: 1 };
@@ -268,10 +282,28 @@ function screenBox() {
   };
 }
 
-let canvasColor = CANVAS_IDLE;
+let canvasColor = CANVAS_FILM;
+
+// Safari colours the bars around the page from the page background, unless
+// something fixed touches that edge. So the black bar gets its own thin strip,
+// and leaving the screen takes the strip away.
+let inkEdgeEl = null;
+
+function setInkEdge(on) {
+  if (on === Boolean(inkEdgeEl)) return;
+  if (inkEdgeEl) {
+    inkEdgeEl.remove();
+    inkEdgeEl = null;
+    return;
+  }
+  inkEdgeEl = document.createElement("div");
+  inkEdgeEl.className = "ink-edge";
+  document.body.append(inkEdgeEl);
+}
 
 function paintShell(coverH, inkTop) {
   const canvas = canvasColor || screenCanvas(state.screen);
+  setInkEdge(inkTop != null);
   const html = document.documentElement;
   html.style.minHeight = `${coverH}px`;
   document.body.style.minHeight = `${coverH}px`;
@@ -281,7 +313,7 @@ function paintShell(coverH, inkTop) {
     html.style.backgroundColor = canvas;
     html.style.backgroundImage = fill;
     document.body.style.background = fill;
-    document.body.style.backgroundColor = "#000000";
+    document.body.style.backgroundColor = canvas;
     document.body.style.backgroundImage = fill;
     return;
   }
@@ -307,7 +339,7 @@ function fitFrame() {
   frame.style.setProperty("--frame-height", `${frameHeight}px`);
   const stageW = FRAME_WIDTH * scale;
   const stageH = frameHeight * scale;
-  const pinBottom = state.screen === "home" || state.screen === "archive" || state.screen === "contact";
+  const pinBottom = (state.screen === "home" && !screens.home.classList.contains("is-cutting")) || state.screen === "archive" || state.screen === "contact";
   const stageLeft = (coverW - stageW) / 2;
   const stageTop = (coverH - stageH) / 2;
   stage.style.width = `${stageW}px`;
@@ -362,7 +394,7 @@ function playVideos(screen) {
         return;
       }
       if (video.dataset.holdEnd === "1") return;
-      video.play().catch(() => {});
+      video.play().catch((error) => turnIfRefused(video, error));
     });
     if (active) armPingPong(panel);
   });
@@ -382,6 +414,82 @@ function syncRecordIntroRate(video) {
   video.playbackRate = fast ? RECORD_INTRO_RATE : 1;
 }
 
+// Safari can refuse to play a film, or leave it standing. Its frames can still
+// be shown one after another, so the screen never stays empty.
+let filmTurn = 0;
+
+function mainFilm() {
+  if (state.screen !== "intro-2" && state.screen !== "intro-3") return null;
+  return screens[state.screen].querySelector("video.bg-video:not(.ping-loop)");
+}
+
+function turnIfRefused(video, error) {
+  if (error && error.name === "NotAllowedError" && mainFilm() === video) turnFilm(video);
+}
+
+function turnFilm(video) {
+  window.cancelAnimationFrame(filmTurn);
+  let at = video.currentTime;
+  let last = performance.now();
+  let asked = 0;
+  const step = (now) => {
+    if (mainFilm() !== video || !video.paused || video.dataset.holdEnd === "1") return;
+    const duration = video.duration;
+    if (duration > 0) {
+      at = Math.min(duration - 0.02, at + Math.min(0.1, (now - last) / 1000) * video.playbackRate);
+      if (!video.seeking || now - asked > 400) {
+        asked = now;
+        video.currentTime = Math.max(0.01, at);
+        if (at >= duration - 0.02) {
+          video.dataset.turned = "1";
+          video.dispatchEvent(new Event("ended"));
+          return;
+        }
+      }
+    }
+    last = now;
+    filmTurn = window.requestAnimationFrame(step);
+  };
+  filmTurn = window.requestAnimationFrame(step);
+}
+
+let filmSeen = -1;
+let filmMoved = 0;
+let filmNow = null;
+let filmAsked = false;
+
+function guardFilm() {
+  const video = mainFilm();
+  const now = performance.now();
+  if (video !== filmNow) {
+    filmNow = video;
+    if (video) delete video.dataset.turned;
+    filmSeen = -1;
+  }
+  const done = !video || document.hidden || video.ended || video.dataset.holdEnd === "1" || video.dataset.turned === "1";
+  if (done || video.currentTime !== filmSeen) {
+    filmSeen = done ? -1 : video.currentTime;
+    filmMoved = now;
+    filmAsked = false;
+    return;
+  }
+  if (video.readyState < 3) {
+    filmMoved = now;
+    return;
+  }
+  if (now - filmMoved < 800) return;
+  filmMoved = now;
+  if (video.paused && !filmAsked) {
+    filmAsked = true;
+    video.play().catch(() => turnFilm(video));
+  } else {
+    video.pause();
+    turnFilm(video);
+  }
+}
+
+window.setInterval(guardFilm, 200);
+
 function armPingPong(panel) {
   const main = panel.querySelector("video.bg-video:not(.ping-loop)");
   const loop = panel.querySelector("video.ping-loop");
@@ -395,7 +503,7 @@ function armPingPong(panel) {
   if (Math.abs(main.currentTime - INTRO_SKIP) > 0.05) seekIntro(main);
   main.playbackRate = 1;
   syncRecordIntroRate(main);
-  main.play().catch(() => {});
+  main.play().catch((error) => turnIfRefused(main, error));
   loop.muted = true;
   loop.play().then(() => {
     if (loop.classList.contains("is-on")) return;
@@ -492,13 +600,14 @@ function setCanvas(color) {
 
 function screenCanvas(name) {
   if (name === "finish") return CANVAS_FINISH;
+  if (name === "intro-2" || name === "intro-3") return CANVAS_FILM;
   if (name === "contact") return CANVAS_CONTACT;
   if (name === "archive" || name === "intro-1-2" || name === "intro-3-2") return CANVAS_ARCHIVE;
   if (name === "chapter") {
     const tone = chapters[state.chapter] && chapters[state.chapter].tone;
     return CHAPTER_CANVAS[tone] || CANVAS_IDLE;
   }
-  return CANVAS_IDLE;
+  return CANVAS_FILM;
 }
 
 const FINISH_LIFT_MS = 3000;
@@ -545,7 +654,9 @@ function noteFinishActivity() {
 }
 
 function showScreen(name) {
+  if (state.screen === "contact") hideResetWarning();
   if (name !== "finish") clearFinishLift();
+  if (name !== "home") hidePowerNote();
   if (statusTimer && name !== "intro-1-2") {
     window.clearTimeout(statusTimer);
     statusTimer = 0;
@@ -580,28 +691,140 @@ function homeCutDuration() {
 function warmHomeCut() {
   homeCutEl.muted = true;
   homeCutEl.playbackRate = HOME_CUT_RATE;
+  homeCutEl.defaultPlaybackRate = HOME_CUT_RATE;
+  loadHomeCut().finally(loadLater);
+}
+
+// The swipe moves this clip frame by frame, so it is held in memory: phones
+// neither load a waiting video nor jump inside one the server sends whole.
+let homeCutPrimed = false;
+let homeCutTarget = 0;
+let homeCutFrame = 0;
+let homeCutRetry = 0;
+let homeCutJumped = 0;
+
+// The motion must always reach its end. A call, a switch of app or a busy
+// phone can pause it, so when it stops moving it is nudged, then carried
+// frame by frame, and at last passed over.
+let homeCutSeen = -1;
+let homeCutMoved = 0;
+
+function guardHomeCut() {
+  const now = performance.now();
+  const running =
+    state.screen === "home" &&
+    homeCutPrimed &&
+    !document.hidden &&
+    (state.homeCutting || homeCutLatched());
+  if (!running || homeCutEl.currentTime !== homeCutSeen) {
+    homeCutSeen = running ? homeCutEl.currentTime : -1;
+    homeCutMoved = now;
+    return;
+  }
+  const still = now - homeCutMoved;
+  if (still > 2400) {
+    showStatus();
+  } else if (still > 1200 && state.homeCutting) {
+    state.homeCutting = false;
+    homeCutEl.pause();
+    state.homeScrubbing = true;
+    scrubHomeCut(1);
+  } else if (still > 400 && state.homeCutting && homeCutEl.paused) {
+    homeCutEl.play().catch(() => {});
+  }
+}
+
+window.setInterval(guardHomeCut, 200);
+
+// Later screens wait their turn, so the first swipe has its clip soonest.
+let laterLoading = "lazy";
+
+function loadLater() {
+  laterLoading = "eager";
+  document.querySelectorAll(".archive-card-photo").forEach((photo) => {
+    photo.loading = laterLoading;
+  });
+  document.querySelectorAll("video[data-later]").forEach((video) => {
+    video.preload = "auto";
+  });
+  document.querySelectorAll("model-viewer[data-later]").forEach((viewer) => {
+    viewer.setAttribute("loading", "eager");
+  });
+}
+
+async function loadHomeCut() {
+  const source = homeCutEl.dataset.src;
+  let clip = await window.homeClip;
+  if (!clip) {
+    try {
+      const response = await fetch(source);
+      if (response.ok) clip = await response.blob();
+    } catch (error) {}
+  }
+  const url = clip ? URL.createObjectURL(clip) : source;
   homeCutEl.preload = "auto";
-  introVideo.preload = "auto";
+  homeCutEl.addEventListener("error", () => {
+    if (screens.home.classList.contains("is-cutting")) showStatus();
+  });
+  homeCutEl.src = url;
+  homeCutEl.load();
+  primeHomeCut();
+}
+
+// Playing for a moment under the loop makes the phone draw the first frame.
+function primeHomeCut() {
+  const settle = () => {
+    if (homeCutPrimed) return;
+    homeCutPrimed = true;
+    if (screens.home.classList.contains("is-cutting")) {
+      // A swipe made while this was loading picks up from here.
+      showHomeCut();
+      homeCutEl.playbackRate = HOME_CUT_RATE;
+      if (state.homeScrubbing) homeCutEl.pause();
+      return;
+    }
+    homeCutEl.pause();
+    homeCutEl.currentTime = 0;
+  };
+  if (homeCutEl.requestVideoFrameCallback) homeCutEl.requestVideoFrameCallback(settle);
+  else homeCutEl.addEventListener("timeupdate", settle, { once: true });
+  homeCutEl.play().catch((error) => {
+    if (!playRefused(error)) return;
+    // Low power mode: a jump draws the frame without playing.
+    homeCutEl.addEventListener("seeked", settle, { once: true });
+    homeCutEl.currentTime = 0.01;
+  });
+}
+
+function showHomeCut() {
+  homeLoopEl.pause();
+  homeWaitEl.classList.remove("is-on");
+  homeLoopEl.classList.add("is-off");
+  setCanvas(ON_MAC ? CANVAS_CUT : CANVAS_FILM);
+}
+
+function homeCutLatched() {
+  return state.homeScrubbing && homeCutTarget >= HOME_DRAG_FINISH;
 }
 
 function revealHomeCut() {
-  homeLoopEl.pause();
-  homeLoopEl.classList.add("is-off");
-  homeCutEl.classList.add("is-on");
   screens.home.classList.add("is-cutting");
-  setCanvas(CANVAS_CUT);
+  // Until the clip has a frame to show, the loop keeps turning.
+  if (homeCutPrimed) showHomeCut();
+  else homeWaitEl.classList.add("is-on");
 }
 
 function restoreHomeLoop() {
   homeCutEl.pause();
   homeCutEl.currentTime = 0;
-  homeCutEl.classList.remove("is-on");
+  homeCutTarget = 0;
   homeLoopEl.classList.remove("is-off");
+  homeWaitEl.classList.remove("is-on");
   screens.home.classList.remove("is-cutting");
   state.homeCutting = false;
   state.homeScrubbing = false;
   state.homeScrubbed = false;
-  setCanvas(CANVAS_IDLE);
+  setCanvas(CANVAS_FILM);
   homeLoopEl.play().catch(() => {});
 }
 
@@ -629,6 +852,22 @@ function playHomeCutThrough(fromTime) {
   } catch (error) {}
   homeCutEl.play().catch((error) => {
     if (error && error.name === "AbortError") return;
+    if (playRefused(error) && !homeCutRetry) {
+      // The end of this same touch may start it; see allowVideos.
+      state.homeCutting = false;
+      homeCutRetry = window.setTimeout(() => {
+        homeCutRetry = 0;
+        if (state.screen !== "home" || !homeCutEl.paused || state.homeScrubbing) return;
+        if (!homeCutPrimed) {
+          showStatus();
+          return;
+        }
+        // Still refused: show the motion frame by frame instead.
+        state.homeScrubbing = true;
+        scrubHomeCut(1);
+      }, 120);
+      return;
+    }
     showStatus();
   });
   watchHomeCut();
@@ -637,6 +876,7 @@ function playHomeCutThrough(fromTime) {
 function finishHomeCut() {
   if (state.screen !== "home") return;
   if (!screens.home.classList.contains("is-cutting") && !state.homeScrubbing) return;
+  if (homeCutLatched()) return;
   playHomeCutThrough(homeCutEl.currentTime || 0);
 }
 
@@ -663,12 +903,37 @@ function watchHomeCut() {
 }
 
 function scrubHomeCut(progress) {
+  homeCutTarget = Math.min(1, Math.max(0, progress));
+  if (!homeCutFrame) homeCutFrame = requestAnimationFrame(followSwipe);
+}
+
+// Moves the clip toward the finger, one finished jump at a time, so quick
+// swipes still show the motion instead of skipping to the end.
+function followSwipe() {
+  homeCutFrame = 0;
+  if (!state.homeScrubbing || state.screen !== "home") return;
   const duration = homeCutDuration();
-  if (!duration) return 0;
-  const time = Math.min(duration, Math.max(0, progress) * duration);
-  homeCutEl.pause();
-  homeCutEl.currentTime = time;
-  return time / duration;
+  const ready = homeCutPrimed && duration && homeCutEl.readyState >= 2;
+  if (homeCutEl.error && homeCutLatched()) {
+    showStatus();
+    return;
+  }
+  const stuck = homeCutEl.seeking && performance.now() - homeCutJumped > 400;
+  if (ready && (!homeCutEl.seeking || stuck)) {
+    const at = homeCutEl.currentTime / duration;
+    if (homeCutLatched() && at >= HOME_DRAG_FINISH - 0.01) {
+      showStatus();
+      return;
+    }
+    const gap = homeCutTarget - at;
+    if (Math.abs(gap) > 0.003) {
+      const eased = Math.abs(gap) < 0.02 ? gap : gap * 0.5;
+      const step = Math.max(-HOME_SCRUB_STEP, Math.min(HOME_SCRUB_STEP, eased));
+      homeCutJumped = performance.now();
+      homeCutEl.currentTime = (at + step) * duration;
+    }
+  }
+  homeCutFrame = requestAnimationFrame(followSwipe);
 }
 
 function rewindHomeCut() {
@@ -709,6 +974,7 @@ let statusTimer = 0;
 
 function showStatus() {
   if (state.screen === "intro-1-2") return;
+  runMemo = blankMemo();
   showScreen("intro-1-2");
   const cards = [...screens["intro-1-2"].querySelectorAll(".status-card")];
   cards.forEach((card) => card.classList.remove("is-in"));
@@ -2404,6 +2670,8 @@ function fillFinishBoard(saved) {
   setFinishImg(finishRockEl, (saved && saved.snapRock) || (live ? finishSnaps.rock : ""));
   setFinishImg(finishCupEl, (saved && saved.snapCup) || (live ? finishSnaps.cup : ""));
   setFinishImg(finishLeafEl, (saved && saved.snapLeaf) || (live ? finishSnaps.leaf : ""));
+  // The prepared archive photos frame the leaf higher than a live capture does.
+  if (finishLeafEl) finishLeafEl.classList.toggle("is-prepared", finishLeafEl.src.includes("/image/board/"));
   if (finishTasteEl) {
     finishTasteEl.src = (saved && saved.tasteSrc) || (live ? tastePickSrc(picks.taste) : "") || "";
   }
@@ -2537,6 +2805,7 @@ function showFinish(item) {
   state.finishFromArchive = Boolean(item);
   state.finishView = "tower";
   state.finishSaved = item && item.saved ? item.saved : null;
+  state.finishItem = item || null;
   if (item) {
     if (finishTowerEl) finishTowerEl.src = item.src;
   } else {
@@ -2562,9 +2831,84 @@ function syncMemoToggles(open) {
   });
 }
 
+// Each run keeps its own memo. The sheet edits a draft; only 저장 writes it back.
+function blankMemo() {
+  return { text: "", photos: ["", "", ""] };
+}
+
+let runMemo = blankMemo();
+let memoTarget = runMemo;
+let memoDraftPhotos = ["", "", ""];
+const memoPhotoEls = [...document.querySelectorAll(".memo-photo")];
+
+const MEMO_PHOTO_MAX = 1400;
+let memoPhotoJobs = 0;
+let memoPhotoWork = Promise.resolve();
+let memoOpening = 0;
+
+// Photos are kept as plain image data: an object URL would not survive a reload.
+async function memoPhotoData(file) {
+  const image = await blobToImage(file);
+  const scale = Math.min(1, MEMO_PHOTO_MAX / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+async function addMemoPhoto(index, file) {
+  const opening = memoOpening;
+  memoPhotoJobs += 1;
+  try {
+    const data = await memoPhotoData(file);
+    if (opening !== memoOpening || !state.memoOpen) return;
+    memoDraftPhotos[index] = data;
+    drawMemoPhotos();
+  } catch (error) {
+    console.warn("photo not read", error);
+  } finally {
+    memoPhotoJobs -= 1;
+  }
+}
+
+function drawMemoPhotos() {
+  memoPhotoEls.forEach((slot, index) => {
+    const preview = slot.querySelector(".memo-photo-preview");
+    const src = memoDraftPhotos[index];
+    if (src) preview.src = src;
+    else preview.removeAttribute("src");
+    preview.hidden = !src;
+    slot.querySelector(".memo-photo-icon").hidden = Boolean(src);
+    slot.querySelector("input").value = "";
+  });
+}
+
+function loadMemo() {
+  memoOpening += 1;
+  memoTarget = state.finishFromArchive && state.finishItem ? state.finishItem.memo : runMemo;
+  memoTextEl.value = memoTarget.text;
+  memoDraftPhotos = [...memoTarget.photos];
+  drawMemoPhotos();
+}
+
+function memoIsDirty() {
+  if (!state.memoOpen) return false;
+  return (
+    memoPhotoJobs > 0 ||
+    memoTextEl.value !== memoTarget.text ||
+    memoDraftPhotos.some((src, index) => src !== memoTarget.photos[index])
+  );
+}
+
 function openMemo() {
   window.clearTimeout(finishLiftTimer);
   finishLiftTimer = 0;
+  screens.finish.classList.remove("is-lifted");
+  loadMemo();
   state.memoOpen = true;
   frame.dataset.memo = "open";
   screens.chapter.dataset.memo = "open";
@@ -2574,6 +2918,7 @@ function openMemo() {
 }
 
 function closeMemo() {
+  hideMemoWarning();
   state.memoOpen = false;
   frame.dataset.memo = "";
   screens.chapter.dataset.memo = "";
@@ -2583,17 +2928,47 @@ function closeMemo() {
   if (state.screen === "finish") armFinishLift();
 }
 
-memoToggleEl.addEventListener("click", () => {
-  if (state.memoOpen) closeMemo();
-  else openMemo();
-});
+async function saveMemo() {
+  const opening = memoOpening;
+  if (memoPhotoJobs) await memoPhotoWork;
+  if (!state.memoOpen || opening !== memoOpening) return;
+  memoTarget.text = memoTextEl.value;
+  memoTarget.photos = [...memoDraftPhotos];
+  storeSession(library.find((item) => item.memo === memoTarget));
+  closeMemo();
+}
 
-finishMemoToggleEl.addEventListener("click", () => {
-  if (state.memoOpen) closeMemo();
-  else openMemo();
-});
+function setMemoInert(on) {
+  [memoSheetEl, screens.chapter, screens.finish].forEach((el) => {
+    el.inert = on;
+  });
+}
 
-memoSaveEl.addEventListener("click", closeMemo);
+function showMemoWarning() {
+  memoWarnEl.hidden = false;
+  setMemoInert(true);
+  memoKeepEl.focus({ preventScroll: true });
+}
+
+function hideMemoWarning() {
+  memoWarnEl.hidden = true;
+  setMemoInert(false);
+}
+
+function toggleMemo() {
+  if (!state.memoOpen) openMemo();
+  else if (memoIsDirty()) showMemoWarning();
+  else closeMemo();
+}
+
+memoToggleEl.addEventListener("click", toggleMemo);
+finishMemoToggleEl.addEventListener("click", toggleMemo);
+memoSaveEl.addEventListener("click", saveMemo);
+memoKeepEl.addEventListener("click", hideMemoWarning);
+memoDiscardEl.addEventListener("click", closeMemo);
+memoWarnEl.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") hideMemoWarning();
+});
 
 function goHome() {
   cancelLeaving();
@@ -2612,16 +2987,11 @@ document.querySelectorAll('[data-action="home"]').forEach((button) => {
   button.addEventListener("click", goHome);
 });
 
-document.querySelectorAll(".memo-photo input").forEach((input) => {
-  input.addEventListener("change", () => {
-    const file = input.files && input.files[0];
+memoPhotoEls.forEach((slot, index) => {
+  slot.querySelector("input").addEventListener("change", (event) => {
+    const file = event.target.files && event.target.files[0];
     if (!file) return;
-    const slot = input.closest(".memo-photo");
-    const preview = slot.querySelector(".memo-photo-preview");
-    const icon = slot.querySelector(".memo-photo-icon");
-    preview.src = URL.createObjectURL(file);
-    preview.hidden = false;
-    icon.hidden = true;
+    memoPhotoWork = Promise.all([memoPhotoWork, addMemoPhoto(index, file)]);
   });
 });
 
@@ -2651,6 +3021,7 @@ function jumpDebug() {
   debugKeys = "";
   debugTaps = 0;
   state.debugRun = true;
+  runMemo = blankMemo();
   if (debugCatchEl) debugCatchEl.value = "";
   if (DEBUG_JUMP === "intro-3-2") {
     showScreen("intro-3-2");
@@ -2729,7 +3100,7 @@ let homeWheelLift = 0;
 let homeWheelTimer = 0;
 
 function startHomeTouchPlay() {
-  if (state.homeRewinding || state.screen !== "home") return;
+  if (state.homeRewinding || state.homeScrubbing || state.screen !== "home") return;
   if (!screens.home.classList.contains("is-cutting")) {
     revealHomeCut();
     try {
@@ -2743,6 +3114,7 @@ function startHomeTouchPlay() {
     state.homeCutting = true;
     homeCutEl.play().catch((error) => {
       if (error && error.name === "AbortError") return;
+      playRefused(error);
       state.homeCutting = false;
     });
     watchHomeCut();
@@ -2762,25 +3134,20 @@ function beginHomeScrub() {
 }
 
 function applyHomeLift(lifted) {
-  if (state.homeRewinding) return;
+  if (state.homeRewinding || homeCutLatched()) return;
   const slop = HOME_SCRUB_SLOP * frameScale();
   const range = HOME_DRAG_RANGE * frameScale();
   if (!state.homeScrubbing && lifted < slop) return;
   beginHomeScrub();
   const progress = Math.min(1, Math.max(0, lifted / range));
-  const played = scrubHomeCut(progress);
-  if (played >= HOME_DRAG_FINISH) {
-    window.clearTimeout(homeWheelTimer);
-    homePointer = null;
-    showStatus();
-  }
+  scrubHomeCut(progress);
 }
 
 screens.home.addEventListener("pointerdown", (event) => {
   if (state.screen !== "home") return;
   if (state.homeRewinding) return;
   if (event.target.closest(".home-bar-link")) return;
-  if (state.homeCutting) return;
+  if (state.homeCutting || homeCutLatched()) return;
   window.clearTimeout(homeWheelTimer);
   homeWheelLift = 0;
   homePointer = {
@@ -2807,14 +3174,14 @@ screens.home.addEventListener("pointerup", (event) => {
   if (!homePointer || event.pointerId !== homePointer.id) return;
   const wasScrubbing = homePointer.scrubbing;
   homePointer = null;
-  if (wasScrubbing) finishHomeCut();
+  if (wasScrubbing || (videosRefused && !state.homeCutting)) finishHomeCut();
 });
 
 screens.home.addEventListener("pointercancel", () => {
   if (!homePointer) return;
   const wasScrubbing = homePointer.scrubbing;
   homePointer = null;
-  if (wasScrubbing) finishHomeCut();
+  if (wasScrubbing || (videosRefused && !state.homeCutting)) finishHomeCut();
 });
 
 window.addEventListener("wheel", (event) => {
@@ -2865,6 +3232,40 @@ if (teaPicksEl) {
   });
 }
 
+const sheetEl = document.querySelector(".sheet");
+const calmMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+// The sheet is pinned to the bottom, so a taller step opens upward and a
+// shorter one settles down, instead of jumping to its new height.
+function morphSheet(update) {
+  const before = sheetEl.offsetHeight;
+  update();
+  if (calmMotion.matches || typeof sheetEl.animate !== "function") return;
+  const grow = sheetEl.offsetHeight - before;
+  const radius = getComputedStyle(sheetEl).borderTopLeftRadius;
+  const easing = "cubic-bezier(0.22, 1, 0.36, 1)";
+  sheetEl.animate(
+    [
+      {
+        clipPath: `inset(${Math.max(0, grow)}px 0 0 0 round ${radius})`,
+        transform: `translateY(${Math.min(0, grow)}px)`,
+      },
+      { clipPath: `inset(0 0 0 0 round ${radius})`, transform: "none" },
+    ],
+    { duration: 420, easing }
+  );
+  [bodyEl, sliderEl, colorPickEl].forEach((part, index) => {
+    if (part.hidden) return;
+    part.animate(
+      [
+        { opacity: 0, transform: "translateY(10px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 320, delay: 60 + index * 40, easing, fill: "backwards" }
+    );
+  });
+}
+
 let modelLeaving = false;
 let leaveToken = 0;
 
@@ -2876,12 +3277,12 @@ function cancelLeaving() {
 continueEl.addEventListener("click", async () => {
   if (modelLeaving || state.memoOpen) return;
   if (state.phase === "story") {
-    showAsk();
+    morphSheet(showAsk);
     return;
   }
   if (state.phase === "color") {
     if (!state.colorPicked) return;
-    showBrightness();
+    morphSheet(showBrightness);
     return;
   }
   if (!state.sliderTouched) return;
@@ -2932,6 +3333,77 @@ function captureFinishState() {
   };
 }
 
+// Finished sessions, their memos and photos live in IndexedDB on this device,
+// so a reload brings the archive back as it was.
+const ARCHIVE_KIND = "mobile";
+const ARCHIVE_OPEN_MS = 3000;
+let archiveDb = null;
+
+function openArchiveDb() {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error("archive open timeout")), ARCHIVE_OPEN_MS);
+    const request = indexedDB.open(`chagok-archive-${ARCHIVE_KIND}`, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("sessions", { keyPath: "id" });
+    request.onsuccess = () => {
+      window.clearTimeout(timer);
+      resolve(request.result);
+    };
+    request.onerror = () => {
+      window.clearTimeout(timer);
+      reject(request.error);
+    };
+  });
+}
+
+function readArchive() {
+  return new Promise((resolve, reject) => {
+    const request = archiveDb.transaction("sessions").objectStore("sessions").getAll();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function storeSession(item) {
+  if (!archiveDb || !item) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const fail = (error) => {
+      console.warn("session not stored", error);
+      resolve(false);
+    };
+    try {
+      const work = archiveDb.transaction("sessions", "readwrite");
+      work.oncomplete = () => resolve(true);
+      work.onabort = () => fail(work.error);
+      work.objectStore("sessions").put(item);
+    } catch (error) {
+      fail(error);
+    }
+  });
+}
+
+function sessionId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+async function restoreLibrary() {
+  try {
+    archiveDb = await openArchiveDb();
+    const stored = await readArchive();
+    const fresh = library.filter((item) => item.at > 0);
+    if (stored.length) {
+      const known = new Set(fresh.map((item) => item.id));
+      library = [...fresh, ...stored.filter((item) => !known.has(item.id))].sort((a, b) => b.at - a.at);
+      renderLibrary();
+      fresh.forEach(storeSession);
+    } else {
+      library.forEach(storeSession);
+    }
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  } catch (error) {
+    console.warn("archive not available", error);
+  }
+}
+
 let library = [];
 
 function shuffle(list) {
@@ -2951,6 +3423,7 @@ function fillArchiveCard(card, item, index) {
   if (!card || !item) return;
   const photo = document.createElement("img");
   photo.className = "archive-card-photo";
+  photo.loading = laterLoading;
   photo.src = item.src;
   photo.alt = "";
   card.dataset.filled = "1";
@@ -3005,9 +3478,9 @@ function seedLibrary() {
     shuffle(LEAF_KEYS).slice(0, 4).map((leaf) => {
       const group = byLeaf[leaf];
       const pick = group[Math.floor(Math.random() * group.length)];
-      return { src: pick.src, view: "tower", saved: seededBoard(pick) };
+      return { src: pick.src, view: "tower", saved: seededBoard(pick), memo: blankMemo() };
     })
-  );
+  ).map((item, index) => ({ ...item, id: `example-${index}`, at: -index }));
   renderLibrary();
 }
 
@@ -3015,8 +3488,12 @@ function saveFinishToArchive(match) {
   library.unshift({
     src: match.src,
     saved: captureFinishState(),
+    memo: runMemo,
     view: "tower",
+    id: sessionId(),
+    at: Date.now(),
   });
+  storeSession(library[0]);
   state.guideComplete = true;
   renderLibrary();
 }
@@ -3144,15 +3621,43 @@ function hidePowerNote() {
   if (powerNoteEl) powerNoteEl.hidden = true;
 }
 
+// In low power mode Safari refuses to start videos on their own, and keeps
+// refusing them until the page is opened again with the mode off.
+let videosRefused = false;
+
+function playRefused(error) {
+  if (!error || error.name !== "NotAllowedError") return false;
+  videosRefused = true;
+  return true;
+}
+
 function checkAutoplay() {
   if (!powerNoteEl || state.screen !== "home" || !homeLoopEl.paused) return;
   const attempt = homeLoopEl.play();
   if (!attempt) return;
   attempt.catch((error) => {
-    if (error && error.name === "NotAllowedError" && state.screen === "home" && homeLoopEl.paused) {
-      powerNoteEl.hidden = false;
-    }
+    if (!playRefused(error) || state.screen !== "home" || !homeLoopEl.paused) return;
+    powerNoteEl.hidden = false;
+    // A jump draws the film's picture behind the notice without playing it.
+    if (homeLoopEl.currentTime === 0) homeLoopEl.currentTime = 0.01;
   });
+}
+
+// A finished touch may start the swipe clip even then.
+function allowVideos() {
+  if (!videosRefused) return;
+  videosRefused = false;
+  if (!homeCutPrimed) {
+    primeHomeCut();
+  } else {
+    homeCutEl.play().catch(() => {});
+    if (!homeCutRetry && !state.homeCutting) homeCutEl.pause();
+  }
+  if (homeCutRetry) {
+    window.clearTimeout(homeCutRetry);
+    playHomeCutThrough(homeCutEl.currentTime || 0);
+    homeCutRetry = 0;
+  }
 }
 
 if (powerNoteEl) {
@@ -3171,6 +3676,16 @@ if (powerNoteEl) {
 homeLoopEl.addEventListener("playing", hidePowerNote);
 window.setTimeout(checkAutoplay, 600);
 
+document.addEventListener("touchend", allowVideos, { passive: true, capture: true });
+["touchend", "touchcancel"].forEach((type) => {
+  document.addEventListener(type, (event) => {
+    if (!homePointer || event.touches.length) return;
+    const wasScrubbing = homePointer.scrubbing;
+    homePointer = null;
+    if (wasScrubbing) finishHomeCut();
+  }, { passive: true });
+});
+document.addEventListener("click", allowVideos, true);
 document.addEventListener("touchend", resumeHomeLoop, { passive: true });
 document.addEventListener("visibilitychange", resumeHomeLoop);
 window.addEventListener("pageshow", resumeHomeLoop);
@@ -3179,7 +3694,91 @@ window.addEventListener("pageshow", resumeHomeLoop);
   document.addEventListener(type, (event) => event.preventDefault());
 });
 
+// Hidden from visitors: hold the logo on the contact screen to empty the archive.
+const RESET_HOLD_MS = 3000;
+const RESET_HOLD_SLOP = 24;
+const RESET_COPY = "이 기기에 저장된 세션과 메모, 사진이 모두 사라져요. 되돌릴 수 없어요.";
+const RESET_FAILED = "지우지 못했어요. 다시 시도해 주세요.";
+const resetMarkEl = screens.contact.querySelector(".home-bar-mark");
+const resetWarnEl = document.querySelector("#reset-warn");
+const resetBodyEl = document.querySelector("#reset-warn-body");
+const resetCancelEl = document.querySelector("#reset-cancel");
+const resetConfirmEl = document.querySelector("#reset-confirm");
+let resetHold = null;
+
+function endResetHold() {
+  if (resetHold) window.clearTimeout(resetHold.timer);
+  resetHold = null;
+}
+
+function showResetWarning() {
+  endResetHold();
+  if (state.screen !== "contact") return;
+  resetBodyEl.textContent = RESET_COPY;
+  resetWarnEl.hidden = false;
+  screens.contact.inert = true;
+  resetCancelEl.focus({ preventScroll: true });
+}
+
+function hideResetWarning() {
+  endResetHold();
+  resetWarnEl.hidden = true;
+  screens.contact.inert = false;
+}
+
+function clearStoredSessions() {
+  if (!archiveDb) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const work = archiveDb.transaction("sessions", "readwrite");
+    work.oncomplete = resolve;
+    work.onabort = () => reject(work.error);
+    work.objectStore("sessions").clear();
+  });
+}
+
+async function resetArchive() {
+  resetConfirmEl.disabled = true;
+  try {
+    await clearStoredSessions();
+    runMemo = blankMemo();
+    state.finishItem = null;
+    state.finishSaved = null;
+    seedLibrary();
+    library.forEach(storeSession);
+    hideResetWarning();
+    showScreen("archive");
+  } catch (error) {
+    console.warn("archive not cleared", error);
+    resetBodyEl.textContent = RESET_FAILED;
+  } finally {
+    resetConfirmEl.disabled = false;
+  }
+}
+
+resetMarkEl.addEventListener("pointerdown", (event) => {
+  endResetHold();
+  resetHold = {
+    x: event.clientX,
+    y: event.clientY,
+    timer: window.setTimeout(showResetWarning, RESET_HOLD_MS),
+  };
+});
+resetMarkEl.addEventListener("pointermove", (event) => {
+  if (!resetHold) return;
+  if (Math.hypot(event.clientX - resetHold.x, event.clientY - resetHold.y) > RESET_HOLD_SLOP) endResetHold();
+});
+["pointerup", "pointercancel", "pointerleave"].forEach((type) => {
+  resetMarkEl.addEventListener(type, endResetHold);
+});
+resetMarkEl.addEventListener("contextmenu", (event) => event.preventDefault());
+resetCancelEl.addEventListener("click", hideResetWarning);
+resetConfirmEl.addEventListener("click", resetArchive);
+resetWarnEl.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") hideResetWarning();
+});
+
 seedLibrary();
+restoreLibrary();
 setCanvas(screenCanvas(state.screen));
 fitFrame();
 window.addEventListener("resize", fitFrame);

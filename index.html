@@ -9,15 +9,36 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta http-equiv="Cache-Control" content="no-cache" />
     <title>차곡</title>
+    <meta name="description" content="여섯 겹의 감각으로 완성하는 나만의 찻자리" />
     <meta name="apple-mobile-web-app-title" content="차곡" />
+    <script>
+      // Phones and tablets show the opening films a little darker than a Mac does.
+      if (!/Macintosh/.test(navigator.userAgent) || navigator.maxTouchPoints > 1) {
+        document.documentElement.style.setProperty("--color-canvas", "#989696");
+        document.querySelector('meta[name="theme-color"]').content = "#989696";
+      }
+      // The turning film comes first. The swipe's clip starts once that has a
+      // picture, or at a touch, or soon after in any case.
+      window.homeClip = new Promise((resolve) => {
+        let asked = false;
+        const ask = () => {
+          if (asked) return;
+          asked = true;
+          resolve(fetch("asset/video/video_2-scrub.mp4?v=3", { priority: "high" }).then((r) => (r.ok ? r.blob() : null)).catch(() => null));
+        };
+        document.addEventListener("loadeddata", ask, { capture: true, once: true });
+        document.addEventListener("pointerdown", ask, { capture: true, once: true });
+        window.setTimeout(ask, 1500);
+      });
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/base.css?v=vib14" />
-    <link rel="stylesheet" href="css/app.css?v=vib85" />
+    <link rel="stylesheet" href="css/base.css?v=post21" />
+    <link rel="stylesheet" href="css/app.css?v=post21" />
     <script
       type="module"
       src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"
@@ -31,7 +52,7 @@
           <section class="screen" data-screen="home">
             <video
               class="bg-video home-loop"
-              src="asset/video/01-loop.mp4?v=2"
+              src="asset/video/01-loop-start.mp4"
               autoplay
               muted
               loop
@@ -40,11 +61,12 @@
             ></video>
             <video
               class="bg-video home-cut"
-              src="asset/video/video_2.mp4"
+              data-src="asset/video/video_2-scrub.mp4?v=3"
               muted
               playsinline
               preload="auto"
             ></video>
+            <div class="model-loading home-wait" aria-hidden="true"></div>
             <button class="home-object" type="button" aria-label="시작"></button>
             <input class="debug-catch" id="debug-catch" type="text" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-hidden="true" tabindex="-1" />
             <nav class="home-bar">
@@ -190,9 +212,10 @@
                   height="56.5095"
                 />
               </button>
+              <div class="note-stack">
               <div class="note-block note-block-right note-place-1">
-                <p class="note-label">사회적 맥락</p>
                 <article class="note note-mist">
+                  <p class="note-label">사회적 맥락</p>
                   <p>
                     이 시간엔 보통 혼자 작업하는데<br />
                     오늘은 지윤이랑 카페 약속이 있어요.<br />
@@ -201,8 +224,8 @@
                 </article>
               </div>
               <div class="note-block note-block-left note-place-2">
-                <p class="note-label">공간&nbsp;&nbsp;·&nbsp;&nbsp;환경</p>
                 <article class="note note-ink">
+                  <p class="note-label">공간&nbsp;&nbsp;·&nbsp;&nbsp;환경</p>
                   <p>
                     오늘은 맑고 22°C인 오후예요.<br />
                     비슷한 날엔 향이 오래 남는<br />
@@ -211,14 +234,15 @@
                 </article>
               </div>
               <div class="note-block note-block-right note-place-3">
-                <p class="note-label">상황</p>
                 <article class="note note-stone">
+                  <p class="note-label">상황</p>
                   <p>
                     마음상태는 "만족"이고, 평소보다<br />
                     30분 더 잔 기록을 찾았어요.<br />
                     카페인 부담이 적은 차를 찾았어요.
                   </p>
                 </article>
+              </div>
               </div>
             </div>
           </section>
@@ -229,6 +253,7 @@
               src="asset/video/03.mp4"
               muted
               playsinline
+              preload="auto"
             ></video>
             <video
               class="bg-video ping-loop"
@@ -239,7 +264,7 @@
               preload="auto"
             ></video>
             <div class="screen-ui">
-              <h1 class="intro-title intro-title-three display-small">
+              <h1 class="intro-title display-small">
                 지난 기록에서 엮었어요
               </h1>
               <button class="next" type="button" data-action="next" aria-label="다음">
@@ -250,9 +275,10 @@
                   height="56.5095"
                 />
               </button>
+              <div class="note-stack">
               <div class="note-block note-block-right note-place-1">
-                <p class="note-label">후각</p>
                 <article class="note note-sage">
+                  <p class="note-label">후각</p>
                   <p>
                     지난 기록에서 지난 훈연 향보다<br />
                     꽃향과 과일 향에 높은 점수를 줬어요.<br />
@@ -261,8 +287,8 @@
                 </article>
               </div>
               <div class="note-block note-block-left note-place-2">
-                <p class="note-label">미각</p>
                 <article class="note note-ochre">
+                  <p class="note-label">미각</p>
                   <p>
                     쌉쌀하거나 떫은 차를 마신 날엔<br />
                     "조금 세다"고 남긴 날이 많았어요.<br />
@@ -271,14 +297,15 @@
                 </article>
               </div>
               <div class="note-block note-block-right note-place-3">
-                <p class="note-label">시각</p>
                 <article class="note note-umber">
+                  <p class="note-label">시각</p>
                   <p>
                     지난 기록에서 찻물 색을 남긴 날은<br />
                     대부분 맑은 금빛이나 호박빛이었어요.<br />
                     그런 빛깔의 차를 찾았어요.
                   </p>
                 </article>
+              </div>
               </div>
             </div>
           </section>
@@ -324,7 +351,8 @@
               disable-pan
               touch-action="none"
               min-camera-orbit="auto auto 0.5m"
-              loading="eager"
+              loading="lazy"
+              data-later
             ></model-viewer>
             <model-viewer
               id="chapter-model-lively"
@@ -343,7 +371,7 @@
             ></model-viewer>
             <div class="taste-stage" id="taste-stage" hidden>
               <div class="taste-drop" id="taste-drop">
-                <img class="taste-frame" id="taste-frame" alt="" draggable="false" />
+                <img class="taste-frame" id="taste-frame" src="asset/video/taste/000.jpg?v=fab" alt="" draggable="false" />
               </div>
             </div>
             <div class="smoke-stage" id="smoke-stage" hidden>
@@ -353,10 +381,11 @@
                 src="asset/video/aaa.mp4?v=1"
                 muted
                 playsinline
-                preload="auto"
                 disablepictureinpicture
-              ></video>
-              <canvas class="smell-video" id="smell-canvas" width="834" height="834"></canvas>
+              preload="none"
+              data-later
+            ></video>
+              <canvas class="smell-video" id="smell-canvas" aria-hidden="true" width="834" height="834"></canvas>
             </div>
             <button class="guide-home" type="button" data-action="home" aria-label="홈">
               <img src="asset/icon/home.svg" alt="" width="51" height="51" />
@@ -371,6 +400,7 @@
                 <div class="sheet-kicker">
                   <h2 id="chapter-title"></h2>
                   <span class="sheet-index" id="chapter-index">01</span>
+                  <span class="sheet-stack" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
                 </div>
                 <p id="chapter-body"></p>
               </div>
@@ -400,6 +430,7 @@
               <img src="asset/icon/home.svg" alt="" width="51" height="51" />
             </button>
             <time class="finish-date" id="finish-date"></time>
+            <p class="finish-tea">우롱차</p>
             <button class="memo-toggle" type="button" id="finish-memo-toggle" aria-label="메모">
               <img class="memo-icon" src="asset/icon/close.svg" alt="" width="46" height="46" />
             </button>
@@ -450,6 +481,11 @@
             </div>
           </section>
 
+          <div class="power-note" id="power-note" role="alert" hidden>
+            <p class="power-note-title">저전력 모드를 끄고<br />페이지를 새로고침해 주세요.</p>
+            <p class="power-note-sub">설정 › 배터리 › 저전력 모드</p>
+          </div>
+
           <div class="model-loading" id="model-loading" role="status" aria-label="불러오는 중" hidden></div>
 
           <aside class="memo-sheet" id="memo-sheet" hidden>
@@ -481,9 +517,27 @@
               저장
             </button>
           </aside>
+
+          <div class="memo-warn" id="memo-warn" role="alertdialog" aria-modal="true" aria-labelledby="memo-warn-title" aria-describedby="memo-warn-body" hidden>
+            <div class="memo-warn-card">
+              <h2 id="memo-warn-title">메모가 저장되지 않아요</h2>
+              <p id="memo-warn-body">지금 닫으면 방금 쓴 내용이 사라져요.</p>
+              <button class="continue is-ready" type="button" id="memo-keep">계속 쓰기</button>
+              <button class="memo-discard" type="button" id="memo-discard">저장하지 않고 닫기</button>
+            </div>
+          </div>
+
+          <div class="memo-warn" id="reset-warn" role="alertdialog" aria-modal="true" aria-labelledby="reset-warn-title" aria-describedby="reset-warn-body" hidden>
+            <div class="memo-warn-card">
+              <h2 id="reset-warn-title">아카이브를 비울까요?</h2>
+              <p id="reset-warn-body"></p>
+              <button class="continue is-ready" type="button" id="reset-cancel">취소</button>
+              <button class="memo-discard" type="button" id="reset-confirm">모두 지우기</button>
+            </div>
+          </div>
         </main>
       </div>
     </div>
-    <script src="js/app.js?v=250"></script>
+    <script src="js/app.js?v=post21"></script>
   </body>
 </html>

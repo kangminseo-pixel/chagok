@@ -1,8 +1,12 @@
+/* Hallmark · shape: app screen · theme: brand (Chagok) · genre: atmospheric · redesign: full · built: the project · surface: absolute · signature: six layers that stack as each sense is placed */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V3 · weakest: V, the shell and palette are the brand's and stay */
+/* Hallmark · waive 7b · base.css tokens, home bar and wordmark · black and white are the brand's own ink and paper */
 :root {
   color-scheme: only light;
   --color-canvas: #a2a0a0;
   --color-ink: #000000;
   --color-paper: #ffffff;
+  --color-scrim: rgb(0 0 0 / 0.48);
   --color-rule: #d9d9d9;
   --color-sage: #e8ebe4;
   --color-ochre: #a58962;
@@ -16,6 +20,24 @@
   --color-thumb-line: #aaaaaa;
   --color-line: rgba(0, 0, 0, 0.13);
   --color-line-strong: rgba(0, 0, 0, 0.4);
+  --color-ink-muted: rgba(0, 0, 0, 0.62);
+  --color-ink-faint: rgba(0, 0, 0, 0.14);
+  --color-ink-press: #35333c;
+  --color-paper-press: #ececec;
+  --color-paper-line: rgba(255, 255, 255, 0.24);
+  --color-spinner: rgba(255, 255, 255, 0.45);
+  --color-finish: #b0aeae;
+
+  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.08), 0 14px 36px rgba(0, 0, 0, 0.14);
+  --shadow-knob: 0 1px 3px rgba(0, 0, 0, 0.22);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.9, 0.5);
+  --ease-place: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+  --dur-tone: 520ms;
 
   --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
     "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
@@ -88,15 +110,17 @@
   --space-button-x: 20px;
   --space-nav: 24px;
   --space-page: 28px;
-  --gutter: 28px;
+  --gutter: 40px;
+  --content-width: calc(var(--frame-width) - var(--gutter) * 2);
 
-  --button-height: 56px;
+  --button-height: 64px;
   --button-height-compact: 50px;
-  --hit-min: 50px;
+  --hit-min: 56px;
 
-  --radius-card: 0px;
-  --radius-sheet: 0px;
-  --radius-action: 0px;
+  --radius-card: 28px;
+  --radius-sheet: 40px;
+  --radius-tile: 20px;
+  --radius-action: 999px;
   --radius-pill: 999px;
 
   --marker-width: 2px;
@@ -123,7 +147,7 @@ html {
 body {
   min-height: 100vh;
   background: var(--color-canvas);
-  color: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-family);
   font-weight: var(--font-weight-regular);
   font-size: var(--text-body-size);
@@ -133,6 +157,11 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   text-wrap: pretty;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
 }
 
 img,
@@ -202,4 +231,15 @@ a {
   font-weight: var(--font-weight-regular);
   line-height: var(--text-footnote-line);
   letter-spacing: var(--text-footnote-tracking);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *:not(.model-loading),
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
 }
