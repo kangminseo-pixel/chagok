@@ -268,26 +268,27 @@
   padding: 0 var(--phone-pad);
 }
 
-.tea-pick {
-  flex: 0 0 var(--page-width);
+.tea-card {
   width: var(--page-width);
+  padding: 22px var(--space-5);
 }
 
-.tea-pick-head {
-  gap: var(--space-in);
-  padding: var(--space-5) var(--space-5) 0;
+.tea-switch button {
+  height: 44px;
 }
 
-.tea-pick-photo {
-  flex: 0 0 auto;
-  min-height: 0;
-  height: calc((var(--frame-height) - 300px) / 2);
+.tea-why {
+  margin-top: 18px;
+  font-size: 17px;
+  line-height: 26px;
 }
 
-.tea-pick-copy {
-  gap: var(--space-in);
-  padding: var(--space-3) var(--space-5) var(--space-6);
-  line-height: 23px;
+.tea-trait {
+  margin-top: var(--space-5);
+}
+
+.tea-scale {
+  margin: 17px 0 12px;
 }
 
 
@@ -640,5 +641,25 @@
   .orbit-hint {
     height: 24px;
     margin-bottom: 0;
+  }
+}
+
+@media (max-height: 640px) {
+  .tea-card {
+    padding: 14px var(--space-5) 12px;
+  }
+
+  .tea-why {
+    margin-top: 12px;
+    font-size: 16px;
+    line-height: 23px;
+  }
+
+  .tea-trait {
+    margin-top: 11px;
+  }
+
+  .tea-scale {
+    margin: 13px 0 9px;
   }
 }

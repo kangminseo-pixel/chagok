@@ -128,6 +128,58 @@ const chapters = [
   },
 ];
 
+// 백차 changes only what differs; 우롱차 keeps the words above.
+const WHITE_CHAPTERS = [
+  {
+    story: [
+      "평소보다 30분 더 자고 일어나 한결 여유로운 오후예요.",
+      "많이 걸은 몸을 천천히 쉬게 해줄 차를 떠올리며",
+      "찻자리 바닥에 다포를 먼저 깔아둘게요.",
+    ],
+  },
+  {
+    story: [
+      "맑고 22°C인 오후의 산뜻한 공기가 자리 주변을 감싸고",
+      "있어요. 백차의 가벼운 결과 어울리는 돌을",
+      "그 위에 얹어 차를 마실 테이블을 마련해요.",
+    ],
+  },
+  {
+    story: [
+      "오늘은 지윤과 마주 앉아 천천히 대화를 나누는 자리예요.",
+      "여러 번 우려 나눠 마시기 좋은 둥근 백자를 올려 찻자리를 완성해요.",
+    ],
+  },
+  {
+    story: [
+      "지난 경험에서 사진으로 기록한 맑은 금빛을 떠올리며 백차를 준비했어요.",
+      "한 김 식힌 물에 여린 찻잎이 천천히 풀리며 연한 빛깔이 우러나기 시작해요.",
+    ],
+  },
+  {
+    story: [
+      "백차는 혀끝에 맑게 닿는 은은한 단맛이 특징이에요.",
+      "떫은맛이 적은 보드라운 질감이 한 방울로 맑게 맺혀요.",
+    ],
+    right: "꿀처럼 진득한",
+  },
+  {
+    story: [
+      "여린 꽃향과 잘 익은 과일 향이 잔 위로 피어올라요.",
+      "코끝을 맑게 스치는 향의 결이 공기 중으로 부드럽게 번져요.",
+    ],
+    left: "여린 꽃향",
+    right: "잘 익은 과일 향",
+  },
+];
+
+const TEAS = { oolong: "우롱차", white: "백차" };
+
+function guideChapter(index) {
+  const chapter = chapters[index];
+  return state.tea === "white" ? { ...chapter, ...WHITE_CHAPTERS[index] } : chapter;
+}
+
 const viewportEl = document.querySelector(".viewport");
 const stage = document.querySelector("#stage");
 const frame = document.querySelector("#frame");
@@ -176,6 +228,7 @@ const finishTasteEl = document.querySelector("#finish-taste");
 const finishSmellEl = document.querySelector("#finish-smell");
 const finishSaveEl = document.querySelector("#finish-save");
 const finishDateEl = document.querySelector("#finish-date");
+const finishTeaEl = document.querySelector("#finish-tea");
 const finishTowerEl = document.querySelector("#finish-tower");
 const finishArchiveEl = document.querySelector("#finish-archive");
 const archiveGridEl = document.querySelector("#archive-grid");
@@ -184,6 +237,7 @@ const teaPicksEl = document.querySelector("#tea-picks");
 const startTeaEl = document.querySelector("#start-tea");
 
 const state = {
+  tea: "oolong",
   screen: "home",
   chapter: 0,
   phase: "story",
@@ -997,6 +1051,7 @@ let statusTimer = 0;
 function showStatus() {
   if (state.screen === "intro-1-2") return;
   runMemo = blankMemo();
+  pickTea("oolong");
   dropLogged = false;
   showScreen("intro-1-2");
   const cards = [...screens["intro-1-2"].querySelectorAll(".status-card")];
@@ -1092,7 +1147,7 @@ function syncStorySpin(forceOff) {
 
 function showStory(index) {
   if (index === 0) resetFinishSnaps();
-  const chapter = chapters[index];
+  const chapter = guideChapter(index);
   state.chapter = index;
   state.phase = "story";
   state.orbitHintDismissed = false;
@@ -1181,7 +1236,7 @@ function revealModel() {
 }
 
 function showAsk() {
-  const chapter = chapters[state.chapter];
+  const chapter = guideChapter(state.chapter);
   state.phase = "ask";
   state.sliderTouched = false;
   state.colorPicked = false;
@@ -2825,6 +2880,8 @@ function showFinish(item) {
     parkChapterModels();
   } catch (error) {}
   syncFinishDate();
+  // Records kept before there was a choice are all 우롱차.
+  finishTeaEl.textContent = TEAS[item ? item.tea : state.tea] || TEAS.oolong;
   state.finishFromArchive = Boolean(item);
   state.finishView = "tower";
   state.finishSaved = item && item.saved ? item.saved : null;
@@ -3251,11 +3308,22 @@ function startGuide() {
 
 startTeaEl.addEventListener("click", startGuide);
 
-if (teaPicksEl) {
-  teaPicksEl.addEventListener("click", (event) => {
-    if (event.target.closest('.tea-pick[data-pick="oolong"]')) startGuide();
+function pickTea(tea) {
+  state.tea = tea;
+  teaPicksEl.dataset.tea = tea;
+  startTeaEl.textContent = `${TEAS[tea]}로 시작`;
+  teaPicksEl.querySelectorAll("[data-pick]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.pick === tea));
+  });
+  teaPicksEl.querySelectorAll(".tea-swap p").forEach((line) => {
+    line.setAttribute("aria-hidden", String(line.dataset.tea !== tea));
   });
 }
+
+teaPicksEl.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-pick]");
+  if (button) pickTea(button.dataset.pick);
+});
 
 const sheetEl = document.querySelector(".sheet");
 const calmMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -3660,6 +3728,7 @@ flushLog();
 function saveFinishToArchive(match) {
   library.unshift({
     src: match.src,
+    tea: state.tea,
     saved: captureFinishState(),
     memo: runMemo,
     view: "tower",

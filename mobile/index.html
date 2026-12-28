@@ -35,9 +35,9 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/base.css?v=post21" />
-    <link rel="stylesheet" href="css/app.css?v=post21" />
-    <link rel="stylesheet" href="css/mobile.css?v=post21" />
+    <link rel="stylesheet" href="css/base.css?v=post22" />
+    <link rel="stylesheet" href="css/app.css?v=post22" />
+    <link rel="stylesheet" href="css/mobile.css?v=post22" />
     <script
       type="module"
       src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"
@@ -309,24 +309,55 @@
 
           <section class="screen" data-screen="intro-3-2" hidden>
             <img class="start-bg" src="../asset/image/start-stack.png?v=032" alt="" />
-            <div class="tea-picks" id="tea-picks">
-              <article class="tea-pick is-on" data-pick="oolong" aria-current="true">
-                <div class="tea-pick-head">
-                  <h1 class="tea-pick-name">우롱차</h1>
-                  <p class="tea-pick-badge">추천</p>
+            <div class="tea-picks" id="tea-picks" data-tea="oolong">
+              <div class="tea-card">
+                <div class="tea-switch" role="group" aria-label="추천 차">
+                  <button type="button" data-pick="oolong" aria-pressed="true">우롱차</button>
+                  <button type="button" data-pick="white" aria-pressed="false">백차</button>
                 </div>
-                <img
-                  class="tea-pick-photo"
-                  src="../asset/image/cegoh-chinese-tea-2651717_1920.jpg"
-                  alt=""
-                />
-                <div class="tea-pick-copy">
-                  <p>녹차의 산뜻함과 홍차의 깊은 풍미를 모두 품은 우롱차는 한 잔 안에서도 여러 겹의 표정을 보여줍니다.</p>
-                  <p>첫 모금에서는 코끝에 닿는 은은한 향을, 목 넘김 뒤에는 입안에 길게 남는 단맛과 여운을 따라가 보세요.</p>
+                <div class="tea-swap tea-why">
+                  <p data-tea="oolong">푹 자고 난 여유로운 오후, 지윤과 오래 이야기 나누기 좋은 깊은 차예요.</p>
+                  <p data-tea="white" aria-hidden="true">많이 걸은 22도의 맑은 오후, 지윤과 천천히 나누기 좋은 산뜻한 차예요.</p>
                 </div>
-              </article>
+                <section class="tea-trait">
+                  <h2>향</h2>
+                  <div class="tea-swap tea-trait-text">
+                    <p data-tea="oolong">은은한 꽃향 뒤로 구수한 향이 남아요</p>
+                    <p data-tea="white" aria-hidden="true">여린 꽃향과 과일 향이 피어올라요</p>
+                  </div>
+                  <div class="tea-scale" aria-hidden="true">
+                    <i class="tea-dot" data-tea="oolong" style="--at: 52%"></i>
+                    <i class="tea-dot" data-tea="white" style="--at: 14%"></i>
+                  </div>
+                  <div class="tea-ends"><span>화사한 꽃향</span><span>구수한 볶음 향</span></div>
+                </section>
+                <section class="tea-trait">
+                  <h2>맛</h2>
+                  <div class="tea-swap tea-trait-text">
+                    <p data-tea="oolong">둥글고 고소한 단맛이 길게 이어져요</p>
+                    <p data-tea="white" aria-hidden="true">떫은맛이 적고 단맛이 맑아요</p>
+                  </div>
+                  <div class="tea-scale" aria-hidden="true">
+                    <i class="tea-dot" data-tea="oolong" style="--at: 60%"></i>
+                    <i class="tea-dot" data-tea="white" style="--at: 16%"></i>
+                  </div>
+                  <div class="tea-ends"><span>가볍고 산뜻한</span><span>묵직하고 진득한</span></div>
+                </section>
+                <section class="tea-trait">
+                  <h2>빛깔</h2>
+                  <div class="tea-swap tea-trait-text">
+                    <p data-tea="oolong">금빛에서 호박빛으로 깊어져요</p>
+                    <p data-tea="white" aria-hidden="true">옅고 맑은 연금빛으로 우러나요</p>
+                  </div>
+                  <div class="tea-scale tea-scale-hue" aria-hidden="true">
+                    <i class="tea-dot" data-tea="oolong" style="--at: 68%"></i>
+                    <i class="tea-dot" data-tea="white" style="--at: 18%"></i>
+                  </div>
+                  <div class="tea-ends"><span>맑은 연금빛</span><span>깊은 호박빛</span></div>
+                </section>
+              </div>
             </div>
-            <button class="start-tea" type="button" id="start-tea">시작</button>
+            <button class="start-tea" type="button" id="start-tea">우롱차로 시작</button>
           </section>
 
           <section class="screen screen-chapter" data-screen="chapter" data-tone="mist" hidden>
@@ -427,7 +458,7 @@
               <img src="../asset/icon/home.svg" alt="" width="51" height="51" />
             </button>
             <time class="finish-date" id="finish-date"></time>
-            <p class="finish-tea">우롱차</p>
+            <p class="finish-tea" id="finish-tea">우롱차</p>
             <button class="memo-toggle" type="button" id="finish-memo-toggle" aria-label="메모">
               <img class="memo-icon" src="../asset/icon/close.svg" alt="" width="46" height="46" />
             </button>
@@ -535,6 +566,6 @@
         </main>
       </div>
     </div>
-    <script src="js/app.js?v=post21"></script>
+    <script src="js/app.js?v=post22"></script>
   </body>
 </html>
