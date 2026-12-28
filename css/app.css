@@ -778,6 +778,14 @@ video::-webkit-media-controls-overlay-play-button {
   transform: scale(0.98);
 }
 
+/* Lowered so both finding screens stand on one base line; the top edge fades
+   because the film no longer reaches the top of the screen. */
+.screen[data-screen="intro-2"] .bg-video {
+  transform: translateY(60px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, var(--color-ink) 80px);
+  mask-image: linear-gradient(to bottom, transparent, var(--color-ink) 80px);
+}
+
 .next {
   position: absolute;
   top: 76px;
