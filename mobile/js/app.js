@@ -742,6 +742,11 @@ function showScreen(name) {
   }
   setCanvas(screenCanvas(name));
   state.screen = name;
+  if (name === "intro-2") {
+    screens["intro-3"].querySelectorAll("video").forEach((video) => {
+      video.preload = "auto";
+    });
+  }
   playVideos(screens[name]);
   fitFrame();
   if (name === "home") requestAnimationFrame(armDebugCatch);
@@ -804,20 +809,25 @@ function guardHomeCut() {
 
 window.setInterval(guardHomeCut, 200);
 
-// Later screens wait their turn, so the first swipe has its clip soonest.
+// Later screens wait their turn: the swipe's clip, then the guide's first
+// object, then the archive's pictures and the last step's film.
 let laterLoading = "lazy";
 
 function loadLater() {
-  laterLoading = "eager";
-  document.querySelectorAll(".archive-card-photo").forEach((photo) => {
-    photo.loading = laterLoading;
-  });
-  document.querySelectorAll("video[data-later]").forEach((video) => {
-    video.preload = "auto";
-  });
-  document.querySelectorAll("model-viewer[data-later]").forEach((viewer) => {
-    viewer.setAttribute("loading", "eager");
-  });
+  const rest = () => {
+    if (laterLoading === "eager") return;
+    laterLoading = "eager";
+    document.querySelectorAll(".archive-card-photo").forEach((photo) => {
+      photo.loading = laterLoading;
+    });
+    document.querySelectorAll("video[data-later]").forEach((video) => {
+      video.preload = "auto";
+    });
+  };
+  if (modelEl.loaded) rest();
+  modelEl.addEventListener("load", rest, { once: true });
+  modelEl.addEventListener("error", rest, { once: true });
+  modelEl.setAttribute("loading", "eager");
 }
 
 async function loadHomeCut() {
