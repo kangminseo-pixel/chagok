@@ -303,6 +303,20 @@ const CATEGORY = [
   orangeCategory(39, "light", "gloss", "big"),
 ];
 
+// The archive's examples are named after the colour of their leaves.
+const LEAF_TEAS = { red: "오미자차", orange: "홍차", yellow: "우롱차", light: "세작", deep: "말차" };
+
+const isExample = (item) => String(item.id).startsWith("example-");
+
+function recordTea(item) {
+  if (isExample(item)) {
+    const look = CATEGORY.find((entry) => entry.src === item.src);
+    if (look) return LEAF_TEAS[look.leaf];
+  }
+  // Records kept before there was a choice are all 우롱차.
+  return TEAS[item.tea] || TEAS.oolong;
+}
+
 function nearestLeaf(hue) {
   const h = keptHue(hue);
   if (h >= 350 || h < 24) return "red";
@@ -2858,9 +2872,9 @@ function formatFinishDate(now = new Date()) {
   };
 }
 
-function syncFinishDate() {
+function syncFinishDate(item) {
   if (!finishDateEl) return;
-  const date = formatFinishDate();
+  const date = formatFinishDate(new Date((item && (item.day || (item.at > 0 && item.at))) || Date.now()));
   finishDateEl.dateTime = date.stamp;
   finishDateEl.textContent = date.label;
 }
@@ -2889,9 +2903,8 @@ function showFinish(item) {
   try {
     parkChapterModels();
   } catch (error) {}
-  syncFinishDate();
-  // Records kept before there was a choice are all 우롱차.
-  finishTeaEl.textContent = TEAS[item ? item.tea : state.tea] || TEAS.oolong;
+  syncFinishDate(item);
+  finishTeaEl.textContent = item ? recordTea(item) : TEAS[state.tea];
   state.finishFromArchive = Boolean(item);
   state.finishView = "tower";
   state.finishSaved = item && item.saved ? item.saved : null;
@@ -3496,6 +3509,7 @@ async function restoreLibrary() {
     if (stored.length) {
       const known = new Set(fresh.map((item) => item.id));
       library = [...fresh, ...stored.filter((item) => !known.has(item.id))].sort((a, b) => b.at - a.at);
+      dateExamples().forEach(storeSession);
       renderLibrary();
       fresh.forEach(storeSession);
     } else {
@@ -3574,6 +3588,20 @@ function seededBoard(item) {
   };
 }
 
+// Examples keep one past day each, all before the first record of one's own.
+const EXAMPLE_DAYS_AGO = [3, 8, 12, 19];
+
+function dateExamples() {
+  const first = Math.min(Date.now(), ...library.filter((item) => item.at > 0).map((item) => item.at));
+  const undated = library.filter((item) => isExample(item) && !item.day);
+  undated.forEach((item) => {
+    const day = new Date(first);
+    day.setDate(day.getDate() - EXAMPLE_DAYS_AGO[-item.at]);
+    item.day = day.getTime();
+  });
+  return undated;
+}
+
 function seedLibrary() {
   const byLeaf = { red: [], yellow: [], light: [], deep: [], orange: [] };
   CATEGORY.forEach((item) => byLeaf[item.leaf].push(item));
@@ -3584,6 +3612,7 @@ function seedLibrary() {
       return { src: pick.src, view: "tower", saved: seededBoard(pick), memo: blankMemo() };
     })
   ).map((item, index) => ({ ...item, id: `example-${index}`, at: -index }));
+  dateExamples();
   renderLibrary();
 }
 
